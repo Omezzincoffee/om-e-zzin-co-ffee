@@ -1,0 +1,1 @@
+Testversion 2. Vollstaendig entpacken. Lokalen Server im neuen Ordner starten. Nicht produktiv einsetzen. Login und Datenbank noch live testen.

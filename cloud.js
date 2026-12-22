@@ -110,7 +110,7 @@ style.textContent=`
   border-bottom:1px solid #806b3b;
 }
 #cloudRows .oc-card{
-  background:#151515;
+  background:#10293c;
   color:#fff;
   border:1px solid #806b3b;
   border-radius:14px;
@@ -151,7 +151,7 @@ style.textContent=`
   margin-top:18px;
 }
 #cloudRows .oc-amount{
-  background:#090909;
+  background:#0b2031;
   border:1px solid #403728;
   border-radius:9px;
   padding:15px;
@@ -971,7 +971,7 @@ function confirmOrderDialog(p){
   return new Promise((resolve,reject)=>{
     const d=document.createElement('dialog');
     d.setAttribute('aria-labelledby','omConfirmTitle');
-    d.style.cssText='background:#151515;color:#fff;border:1px solid #d4b46c;border-radius:18px;padding:24px;width:min(440px,90vw);max-height:85vh;overflow:auto;box-sizing:border-box;font:16px Arial,sans-serif;box-shadow:0 0 0 100vmax #0009';
+    d.style.cssText='background:#10293c;color:#fff;border:1px solid #d4b46c;border-radius:18px;padding:24px;width:min(440px,90vw);max-height:85vh;overflow:auto;box-sizing:border-box;font:16px Arial,sans-serif;box-shadow:0 0 0 100vmax #0009';
     const row=(fr,ar,value)=>`<div style="padding:12px 0;border-bottom:1px solid #403728;display:flex;justify-content:space-between;gap:12px;align-items:center"><div><div lang="fr">${E(fr)}</div><div lang="ar" dir="rtl" style="color:#ccc;text-align:left">${E(ar)}</div></div><strong style="color:#d4b46c;text-align:right">${E(value)}</strong></div>`;
     d.innerHTML=`<div style="color:#d4b46c;letter-spacing:3px;font-size:12px">OM EZZIN COFFEE</div>
       <h2 id="omConfirmTitle" style="font-size:22px;color:#d4b46c">Confirmer la commande<br><span lang="ar" dir="rtl">تأكيد الطلب</span></h2>
@@ -981,7 +981,7 @@ function confirmOrderDialog(p){
       ${row('Livraison','التوصيل','Gratuite / مجاني')}
       ${row('Total','المجموع',money(p.total))}
       <p>Créer la facture ?<br><span lang="ar" dir="rtl">إنشاء الفاتورة؟</span></p>
-      <div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" data-cancel autofocus style="flex:1;padding:12px;border:1px solid #d4b46c;border-radius:8px;background:#222;color:white;cursor:pointer">Annuler<br>إلغاء</button><button type="button" data-confirm style="flex:1;padding:12px;border:0;border-radius:8px;background:#d4b46c;color:#111;font-weight:bold;cursor:pointer">Confirmer<br>تأكيد</button></div>`;
+      <div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" data-cancel autofocus style="flex:1;padding:12px;border:1px solid #d4b46c;border-radius:8px;background:#17364c;color:white;cursor:pointer">Annuler<br>إلغاء</button><button type="button" data-confirm style="flex:1;padding:12px;border:0;border-radius:8px;background:#d4b46c;color:#111;font-weight:bold;cursor:pointer">Confirmer<br>تأكيد</button></div>`;
     d.querySelector('[data-cancel]').onclick=()=>d.close('cancel');
     d.querySelector('[data-confirm]').onclick=()=>d.close('confirm');
     d.addEventListener('close',()=>{const ok=d.returnValue==='confirm';d.remove();resolve(ok);},{once:true});
@@ -1008,11 +1008,11 @@ function rejectOrderDialog(){
   return new Promise((resolve,reject)=>{
     const d=document.createElement('dialog');
     d.setAttribute('aria-labelledby','omRejectTitle');
-    d.style.cssText='background:#151515;color:#fff;border:1px solid #d4b46c;border-radius:18px;padding:24px;width:min(440px,90vw);box-sizing:border-box;font:16px Arial,sans-serif;box-shadow:0 0 0 100vmax #0009';
+    d.style.cssText='background:#10293c;color:#fff;border:1px solid #d4b46c;border-radius:18px;padding:24px;width:min(440px,90vw);box-sizing:border-box;font:16px Arial,sans-serif;box-shadow:0 0 0 100vmax #0009';
     d.innerHTML=`<div style="color:#d4b46c;letter-spacing:3px;font-size:12px">OM EZZIN COFFEE</div>
       <h2 id="omRejectTitle" style="color:#d4b46c">Refuser la demande<br><span lang="ar" dir="rtl">رفض الطلب</span></h2>
       <p>Voulez-vous vraiment refuser cette demande ?<br><span lang="ar" dir="rtl">هل تريد حقًا رفض هذا الطلب؟</span></p>
-      <div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" data-cancel autofocus style="flex:1;padding:12px;border:1px solid #d4b46c;border-radius:8px;background:#222;color:white;cursor:pointer">Annuler<br>إلغاء</button><button type="button" data-confirm style="flex:1;padding:12px;border:0;border-radius:8px;background:#d4b46c;color:#111;font-weight:bold;cursor:pointer">Refuser<br>رفض</button></div>`;
+      <div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" data-cancel autofocus style="flex:1;padding:12px;border:1px solid #d4b46c;border-radius:8px;background:#17364c;color:white;cursor:pointer">Annuler<br>إلغاء</button><button type="button" data-confirm style="flex:1;padding:12px;border:0;border-radius:8px;background:#d4b46c;color:#111;font-weight:bold;cursor:pointer">Refuser<br>رفض</button></div>`;
     d.querySelector('[data-cancel]').onclick=()=>d.close('cancel');
     d.querySelector('[data-confirm]').onclick=()=>d.close('confirm');
     d.addEventListener('close',()=>{const ok=d.returnValue==='confirm';d.remove();resolve(ok);},{once:true});
@@ -1082,7 +1082,7 @@ async function changeOrderStatus(order,status){
     if(!Number.isSafeInteger(total)||!Number.isSafeInteger(paid)||paid<0||remaining<0) throw Error('Solde invalide / رصيد غير صالح');
     const payment=await new Promise((resolve,reject)=>{
       const d=document.createElement('dialog');
-      d.style.cssText='background:#151515;color:white;border:1px solid #d4b46c;border-radius:16px;padding:24px;width:440px;max-width:90vw;max-height:85vh;overflow:auto;box-sizing:border-box';
+      d.style.cssText='background:#10293c;color:white;border:1px solid #d4b46c;border-radius:16px;padding:24px;width:440px;max-width:90vw;max-height:85vh;overflow:auto;box-sizing:border-box';
       d.innerHTML=`<h2 style="color:#d4b46c">OM EZZIN COFFEE</h2>
       <h3>Paiement à la remise / الدفع عند التسليم</h3>
       <p>Total / المجموع : <b>${E(money(total/1000))}</b></p>
@@ -1096,7 +1096,7 @@ async function changeOrderStatus(order,status){
       <input data-amount type="text" inputmode="decimal" aria-label="Montant / المبلغ" placeholder="Montant TND / المبلغ" style="width:100%;padding:12px;box-sizing:border-box" hidden>
       <p data-error role="alert" style="color:#fca5a5"></p>
       <button type="button" data-save style="width:100%;padding:14px;background:#d4b46c;color:#111;border:0;border-radius:8px">Confirmer la remise / تأكيد التسليم</button>
-      <button type="button" data-cancel style="width:100%;padding:12px;margin-top:10px;background:#333;color:white;border:0;border-radius:8px">Annuler / إلغاء</button>`;
+      <button type="button" data-cancel style="width:100%;padding:12px;margin-top:10px;background:#23445a;color:white;border:0;border-radius:8px">Annuler / إلغاء</button>`;
       const mode=d.querySelector('select'), input=d.querySelector('[data-amount]'), error=d.querySelector('[data-error]');
       let result=null;
       d.addEventListener('close',()=>{d.remove();resolve(result);},{once:true});
@@ -1584,7 +1584,7 @@ const dashboardStyle=document.createElement('style');
 
 dashboardStyle.textContent=`
 #ocDashboard{
-  background:#080808;
+  background:#0b2031;
   color:#fff;
   padding:18px;
   border:1px solid #806b3b;
@@ -1613,7 +1613,7 @@ dashboardStyle.textContent=`
   margin:20px 0;
 }
 #ocDashboard .dash-tile{
-  background:linear-gradient(145deg,#191919,#101010);
+  background:linear-gradient(145deg,#17364c,#10293c);
   border:1px solid #403728;
   border-radius:12px;
   padding:18px;
@@ -1637,7 +1637,7 @@ dashboardStyle.textContent=`
   margin:20px 0;
 }
 #ocDashboard button{
-  background:#171717;
+  background:#10293c;
   border:1px solid #806b3b;
   color:#e7d4ac;
   padding:12px 15px;
@@ -1661,7 +1661,7 @@ dashboardStyle.textContent=`
 #ocDashboard select{
   flex:1;
   min-width:130px;
-  background:#171717;
+  background:#10293c;
   color:#fff;
   border:1px solid #806b3b;
   border-radius:8px;
@@ -3578,7 +3578,7 @@ if(qtyField){
   qtyField.step='1';
   const priceBox=document.createElement('div');
   priceBox.setAttribute('role','status');
-  priceBox.style.cssText='white-space:pre-line;background:#151515;color:#e7d4ac;border:1px solid #806b3b;border-radius:10px;padding:14px;margin:12px 0;line-height:1.7';
+  priceBox.style.cssText='white-space:pre-line;background:#10293c;color:#e7d4ac;border:1px solid #806b3b;border-radius:10px;padding:14px;margin:12px 0;line-height:1.7';
   qtyField.insertAdjacentElement('afterend',priceBox);
   const updatePrice=()=>{
     const p=orderPrice(qtyField.value);

@@ -1,4 +1,3 @@
-
 (()=>{
 if(!window.supabase){
   document.getElementById('cloudMessage').textContent=

@@ -964,14 +964,14 @@ function priceDetails(p){
     'Remise / التخفيض : '+p.discount+' % ('+money(p.saving)+')',
     'Livraison gratuite / التوصيل مجاني',
     'Total / المجموع : '+money(p.total)
-  ].join('\n');
+  ].join(String.fromCharCode(10));
 }
 
 async function confirmOnlineOrder(request){
   if(!admin)throw Error('Accès interdit / الدخول ممنوع');
   const p=orderPrice(request.quantity);
   if(!p)throw Error('Quantité invalide / كمية غير صالحة');
-  if(!confirm(priceDetails(p)+'\n\nConfirmer la commande et créer la facture ? / تأكيد الطلب وإنشاء الفاتورة؟'))return;
+  if(!confirm(priceDetails(p)+String.fromCharCode(10,10)+'Confirmer la commande et créer la facture ? / تأكيد الطلب وإنشاء الفاتورة؟'))return;
   check(await db.rpc('confirm_online_order',{
     p_request_id:request.id,
     p_total_amount:p.total,

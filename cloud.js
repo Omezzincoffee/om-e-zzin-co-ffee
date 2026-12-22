@@ -949,47 +949,36 @@ async function fetchAll(table){
   return rows;
 }
 
+function orderPrice(quantity){
+  const q=Number(quantity);
+  if(!Number.isInteger(q)||q<1||q>10000)return null;
+  const unit=q>=51?31050:34500;
+  return {q,unit:unit/1000,total:q*unit/1000,
+    discount:q>=51?10:0,saving:q*(34500-unit)/1000};
+}
+
+function priceDetails(p){
+  return [
+    'Quantité / الكمية : '+p.q+' kg',
+    'Prix/kg / سعر الكيلو : '+money(p.unit),
+    'Remise / التخفيض : '+p.discount+' % ('+money(p.saving)+')',
+    'Livraison gratuite / التوصيل مجاني',
+    'Total / المجموع : '+money(p.total)
+  ].join('\\n');
+}
+
 async function confirmOnlineOrder(request){
-
-  if(!admin){
-    throw Error(
-      'Accès interdit / الدخول ممنوع'
-    );
-  }
-
-  const input=prompt(
-    'Montant total en TND / المبلغ الجملي بالدينار'
-  );
-
-  if(input===null)return;
-
-  const total=Number(
-    input.trim().replace(',','.')
-  );
-
-  if(!Number.isFinite(total)||total<=0){
-    throw Error(
-      'Montant invalide / مبلغ غير صالح'
-    );
-  }
-
-  if(!confirm(
-    'Confirmer la commande et créer la facture ? / تأكيد الطلب وإنشاء الفاتورة؟'
-  )){
-    return;
-  }
-
+  if(!admin)throw Error('Accès interdit / الدخول ممنوع');
+  const p=orderPrice(request.quantity);
+  if(!p)throw Error('Quantité invalide / كمية غير صالحة');
+  if(!confirm(priceDetails(p)+'\\n\\nConfirmer la commande et créer la facture ? / تأكيد الطلب وإنشاء الفاتورة؟'))return;
   check(await db.rpc('confirm_online_order',{
     p_request_id:request.id,
-    p_total_amount:total,
+    p_total_amount:p.total,
     p_due_date:null
   }));
-
   await refresh();
-
-  msg(
-    'Commande confirmée et facture créée / تم تأكيد الطلب وإنشاء الفاتورة'
-  );
+  msg('Commande confirmée et facture créée / تم تأكيد الطلب وإنشاء الفاتورة');
 }
 
 async function rejectOnlineOrder(request){
@@ -3495,6 +3484,24 @@ if(window.turnstile){
   );
 
   document.head.appendChild(ts);
+}
+
+const qtyField=el('qty');
+if(qtyField){
+  qtyField.min='1';
+  qtyField.max='10000';
+  qtyField.step='1';
+  const priceBox=document.createElement('div');
+  priceBox.setAttribute('role','status');
+  priceBox.style.cssText='white-space:pre-line;background:#151515;color:#e7d4ac;border:1px solid #806b3b;border-radius:10px;padding:14px;margin:12px 0;line-height:1.7';
+  qtyField.insertAdjacentElement('afterend',priceBox);
+  const updatePrice=()=>{
+    const p=orderPrice(qtyField.value);
+    priceBox.textContent=p?priceDetails(p):'Quantité entière de 1 à 10000 kg / كمية صحيحة من 1 إلى 10000 كغ';
+  };
+  qtyField.addEventListener('input',updatePrice);
+  form.addEventListener('reset',()=>setTimeout(updatePrice,0));
+  updatePrice();
 }
 
 form.onsubmit=async e=>{

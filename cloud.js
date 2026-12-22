@@ -1,3 +1,4 @@
+
 (()=>{
 if(!window.supabase){
   document.getElementById('cloudMessage').textContent=
@@ -375,21 +376,67 @@ async function refresh(){
     renderPayments(payments,reversals,invoices);
 
   msg('');
+
   try{
-    const requests=check(await db.from('online_order_requests').select('*').order('created_at',{ascending:false}));
+    const requests=check(
+      await db.from('online_order_requests')
+      .select('*')
+      .order('created_at',{ascending:false})
+    );
+
     const section=document.createElement('section');
     section.innerHTML=`<h3>${bi('Demandes en ligne','طلبات الإنترنت')}</h3>`;
+
     for(const r of requests){
       const item=document.createElement('div');
-      item.innerHTML=card(bi('Demande','طلب')+' #'+E(r.id),meta('Client','الحريف',r.full_name)+meta('Téléphone','الهاتف',r.phone)+meta('E-mail','البريد',r.email)+meta('Adresse','العنوان',r.address)+meta('Mode','طريقة التسليم',r.delivery_method)+meta('Description','التفاصيل',r.description)+meta('Quantité (kg)','الكمية',r.quantity)+meta('Date','التاريخ',date(r.created_at))+meta('Statut','الحالة',r.status));
-      if(admin&&r.status==='pending')for(const [status,label] of [['confirmed','Confirmer / تأكيد'],['rejected','Refuser / رفض']]){
-        const b=document.createElement('button');b.textContent=label;b.type='button';
-        b.onclick=()=>run(async()=>{if(!confirm(label+' ?'))return;check(await db.from('online_order_requests').update({status}).eq('id',r.id).eq('status','pending').select('id').single());await refresh();});item.appendChild(b);
+
+      item.innerHTML=card(
+        bi('Demande','طلب')+' #'+E(r.id),
+        meta('Client','الحريف',r.full_name)+
+        meta('Téléphone','الهاتف',r.phone)+
+        meta('E-mail','البريد',r.email)+
+        meta('Adresse','العنوان',r.address)+
+        meta('Mode','طريقة التسليم',r.delivery_method)+
+        meta('Description','التفاصيل',r.description)+
+        meta('Quantité (kg)','الكمية',r.quantity)+
+        meta('Date','التاريخ',date(r.created_at))+
+        meta('Statut','الحالة',r.status)
+      );
+
+      if(admin&&r.status==='pending'){
+        for(const [status,label] of [
+          ['confirmed','Confirmer / تأكيد'],
+          ['rejected','Refuser / رفض']
+        ]){
+          const b=document.createElement('button');
+          b.textContent=label;
+          b.type='button';
+
+          b.onclick=()=>run(async()=>{
+            if(!confirm(label+' ?'))return;
+
+            check(await db.from('online_order_requests')
+              .update({status})
+              .eq('id',r.id)
+              .eq('status','pending')
+              .select('id')
+              .single());
+
+            await refresh();
+          });
+
+          item.appendChild(b);
+        }
       }
+
       section.appendChild(item);
     }
+
     el('cloudRows').prepend(section);
-  }catch(e){msg('Demandes en ligne indisponibles / طلبات الإنترنت غير متاحة');}
+
+  }catch(e){
+    msg('Demandes en ligne indisponibles / طلبات الإنترنت غير متاحة');
+  }
 }
 
 function bind(id,fn){
@@ -443,7 +490,6 @@ const insert=async(t,v,success)=>{
   msg(success);
 };
 
-
 bind('cloudSignUp',async()=>{
   const email=val('cloudEmail');
   const password=el('cloudPassword').value;
@@ -481,6 +527,7 @@ bind('cloudSignUp',async()=>{
   }
 });
 
+bind('cloudAddCustomer',()=>insert('customers',{
   full_name:val('cloudName'),
   user_id:val('cloudUid')||null,
   phone:val('cloudPhone')||null
@@ -566,36 +613,118 @@ window.show=function(id){
 const form=el('form');
 const submit=form.querySelector('button');
 const notice=el('onlineNotice');
-let widget=null, sending=false;
-function report(fr,ar){notice.textContent=fr+' / '+ar;}
+
+let widget=null,sending=false;
+
+function report(fr,ar){
+  notice.textContent=fr+' / '+ar;
+}
+
 function mountCaptcha(){
-  if(widget!==null || !window.turnstile)return;
+  if(widget!==null||!window.turnstile)return;
+
   widget=turnstile.render('#onlineCaptcha',{
-    sitekey:'0x4AAAAAAG7YcuVMKelHbtVA',action:'submit_order',
-    theme:'dark', 'error-callback':()=>report('Vérification indisponible','التحقق غير متاح')
+    sitekey:'0x4AAAAAAG7YcuVMKelHbtVA',
+    action:'submit_order',
+    theme:'dark',
+    'error-callback':()=>report(
+      'Vérification indisponible',
+      'التحقق غير متاح'
+    )
   });
 }
+
 const ts=document.createElement('script');
+
 ts.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-ts.async=true;ts.onload=mountCaptcha;ts.onerror=()=>report('Vérification indisponible','التحقق غير متاح');document.head.appendChild(ts);
+ts.async=true;
+ts.onload=mountCaptcha;
+ts.onerror=()=>report(
+  'Vérification indisponible',
+  'التحقق غير متاح'
+);
+
+document.head.appendChild(ts);
+
 form.onsubmit=async e=>{
-  e.preventDefault();if(sending)return;
+  e.preventDefault();
+
+  if(sending)return;
+
   const token=widget===null?'':turnstile.getResponse(widget);
-  if(!token){report('Veuillez terminer la vérification','يرجى إكمال التحقق');return;}
-  sending=true;submit.disabled=true;
+
+  if(!token){
+    report(
+      'Veuillez terminer la vérification',
+      'يرجى إكمال التحقق'
+    );
+    return;
+  }
+
+  sending=true;
+  submit.disabled=true;
+
   try{
     const session=check(await db.auth.getSession()).session;
-    const headers={'Content-Type':'application/json','apikey':'sb_publishable_N_asUTH_lP2AWqcF9V-7iw_8JADsXYg'};
-    if(session)headers.Authorization='Bearer '+session.access_token;
-    const response=await fetch('https://amixzpaqxqjcphcnvkme.supabase.co/functions/v1/submit-order',{
-      method:'POST',headers,body:JSON.stringify({full_name:val('customer'),phone:val('phone'),email:val('onlineEmail')||session?.user?.email||'',delivery_method:val('handover'),address:val('address'),description:'OM EZZIN INTENSE · 1 kg · '+val('type'),quantity:Number(val('qty')),turnstile_token:token})
-    });
+
+    const headers={
+      'Content-Type':'application/json',
+      'apikey':'sb_publishable_N_asUTH_lP2AWqcF9V-7iw_8JADsXYg'
+    };
+
+    if(session){
+      headers.Authorization='Bearer '+session.access_token;
+    }
+
+    const response=await fetch(
+      'https://amixzpaqxqjcphcnvkme.supabase.co/functions/v1/submit-order',
+      {
+        method:'POST',
+        headers,
+        body:JSON.stringify({
+          full_name:val('customer'),
+          phone:val('phone'),
+          email:val('onlineEmail')||session?.user?.email||'',
+          delivery_method:val('handover'),
+          address:val('address'),
+          description:'OM EZZIN INTENSE · 1 kg · '+val('type'),
+          quantity:Number(val('qty')),
+          turnstile_token:token
+        })
+      }
+    );
+
     const result=await response.json();
-    if(response.status!==201||result.success!==true)throw Error('HTTP '+response.status);
-    form.reset();el('address').required=el('handover').value==='delivery';el('qty').dispatchEvent(new Event('input'));
-    report('Demande reçue. En attente de confirmation.','تم استلام الطلب، في انتظار التأكيد');
-  }catch(e){report('Envoi non confirmé. Contactez-nous avant de réessayer. '+e.message,'لم يتم تأكيد الإرسال. اتصل بنا قبل إعادة المحاولة');}
-  finally{sending=false;submit.disabled=false;if(widget!==null)turnstile.reset(widget);}
+
+    if(response.status!==201||result.success!==true){
+      throw Error('HTTP '+response.status);
+    }
+
+    form.reset();
+
+    el('address').required=
+      el('handover').value==='delivery';
+
+    el('qty').dispatchEvent(new Event('input'));
+
+    report(
+      'Demande reçue. En attente de confirmation.',
+      'تم استلام الطلب، في انتظار التأكيد'
+    );
+
+  }catch(e){
+    report(
+      'Envoi non confirmé. Contactez-nous avant de réessayer. '+e.message,
+      'لم يتم تأكيد الإرسال. اتصل بنا قبل إعادة المحاولة'
+    );
+  }finally{
+    sending=false;
+    submit.disabled=false;
+
+    if(widget!==null){
+      turnstile.reset(widget);
+    }
+  }
 };
 
 function openReset(){
@@ -619,14 +748,18 @@ bind('cloudForgot',async()=>{
   const email=val('cloudEmail');
 
   if(!email||!el('cloudEmail').checkValidity()){
-    throw Error('Adresse e-mail invalide / البريد الإلكتروني غير صالح');
+    throw Error(
+      'Adresse e-mail invalide / البريد الإلكتروني غير صالح'
+    );
   }
 
   check(await db.auth.resetPasswordForEmail(email,{
     redirectTo:'https://omezzincoffee.github.io/om-e-zzin-co-ffee/'
   }));
 
-  msg('Si le compte existe, ouvrez le lien reçu par e-mail. / إذا كان الحساب موجودا افتح الرابط المرسل بالبريد الإلكتروني');
+  msg(
+    'Si le compte existe, ouvrez le lien reçu par e-mail. / إذا كان الحساب موجودا افتح الرابط المرسل بالبريد الإلكتروني'
+  );
 });
 
 bind('cloudChangePassword',async()=>{
@@ -650,7 +783,9 @@ bind('cloudSetPassword',async()=>{
   }
 
   if(p!==el('cloudRepeatPassword').value){
-    throw Error('Les mots de passe ne correspondent pas / كلمتا المرور غير متطابقتين');
+    throw Error(
+      'Les mots de passe ne correspondent pas / كلمتا المرور غير متطابقتين'
+    );
   }
 
   check(await db.auth.updateUser({
@@ -679,7 +814,9 @@ db.auth.onAuthStateChange(event=>{
 
     if(linkError){
       window.show('account');
-      msg('Lien invalide ou expiré / الرابط غير صالح أو منتهي الصلاحية');
+      msg(
+        'Lien invalide ou expiré / الرابط غير صالح أو منتهي الصلاحية'
+      );
       return;
     }
 
@@ -689,11 +826,15 @@ db.auth.onAuthStateChange(event=>{
       }else{
         recovery=false;
         window.show('account');
-        msg('Demandez un nouveau lien / اطلب رابطا جديدا');
+        msg(
+          'Demandez un nouveau lien / اطلب رابطا جديدا'
+        );
       }
     }
+
   }catch(e){
     msg('Erreur / خطأ : '+e.message);
   }
 })();
+
 })();

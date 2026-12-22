@@ -443,7 +443,44 @@ const insert=async(t,v,success)=>{
   msg(success);
 };
 
-bind('cloudAddCustomer',()=>insert('customers',{
+
+bind('cloudSignUp',async()=>{
+  const email=val('cloudEmail');
+  const password=el('cloudPassword').value;
+
+  if(!email||!el('cloudEmail').checkValidity()){
+    throw Error(
+      'Adresse e-mail invalide / البريد الإلكتروني غير صالح'
+    );
+  }
+
+  if(password.length<12){
+    throw Error(
+      'Minimum 12 caractères / 12 حرفا على الأقل'
+    );
+  }
+
+  const data=check(await db.auth.signUp({
+    email,
+    password,
+    options:{
+      emailRedirectTo:
+        'https://omezzincoffee.github.io/om-e-zzin-co-ffee/'
+    }
+  }));
+
+  el('cloudPassword').value='';
+
+  if(data.session){
+    await refresh();
+    msg('Compte créé / تم إنشاء الحساب');
+  }else{
+    msg(
+      'Vérifiez votre boîte e-mail pour confirmer votre inscription / تحقق من بريدك الإلكتروني لتأكيد التسجيل'
+    );
+  }
+});
+
   full_name:val('cloudName'),
   user_id:val('cloudUid')||null,
   phone:val('cloudPhone')||null

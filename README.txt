@@ -1,1 +1,2 @@
-V10: Relevé client A4. Données historiques manquantes: —. Test local avant publication.
+OM EZZIN COFFEE — V12 (reconstruite depuis V10).
+Ouvrir index.html. Tester les PDF et les droits Supabase avant publication.

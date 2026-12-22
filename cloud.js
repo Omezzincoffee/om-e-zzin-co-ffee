@@ -25,12 +25,12 @@ let profileVersion=0;
 const initialUrl=new URL(location.href);
 const hashParams=new URLSearchParams(initialUrl.hash.slice(1));
 const linkType=hashParams.get('type')||
-  initialUrl.searchParams.get('type');
+initialUrl.searchParams.get('type');
 
 let recovery=['recovery','invite'].includes(linkType);
 
 const linkError=hashParams.get('error_description')||
-  initialUrl.searchParams.get('error_description');
+initialUrl.searchParams.get('error_description');
 
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({
   '&':'&amp;',
@@ -50,7 +50,6 @@ const check=r=>{
 const run=async fn=>{
   if(root.dataset.busy)return;
   root.dataset.busy='1';
-
   try{
     await fn();
   }catch(e){
@@ -65,15 +64,13 @@ function bind(id,fn){
 }
 
 const bi=(fr,ar)=>
-  `<span lang="fr">${E(fr)}</span> /
-   <span lang="ar" dir="rtl">${E(ar)}</span>`;
+`<span lang="fr">${E(fr)}</span> /
+<span lang="ar" dir="rtl">${E(ar)}</span>`;
 
 function money(v,currency='TND'){
   if(v==null||v==='')return '—';
-
   const n=Number(v);
   if(!Number.isFinite(n))return '—';
-
   return new Intl.NumberFormat('fr-TN',{
     minimumFractionDigits:3,
     maximumFractionDigits:3
@@ -82,10 +79,8 @@ function money(v,currency='TND'){
 
 function date(v){
   if(!v)return '—';
-
   const d=new Date(v);
   if(Number.isNaN(d.getTime()))return '—';
-
   return new Intl.DateTimeFormat('fr-TN',{
     dateStyle:'medium',
     timeStyle:'short',
@@ -93,7 +88,9 @@ function date(v){
   }).format(d);
 }
 
-/* DESIGN */
+/* =====================================
+   DESIGN
+===================================== */
 
 const style=document.createElement('style');
 
@@ -193,17 +190,26 @@ style.textContent=`
   letter-spacing:2px;
   margin-top:20px;
 }
-#myCustomerProfile{
-  background:#10293c!important;
+#myCustomerProfile,
+#registrationFields{
+  background:#10293c;
   border:1px solid #d4b46c;
+  border-radius:12px;
+  padding:16px;
+  margin:15px 0;
 }
-#myCustomerProfile label{
+#myCustomerProfile label,
+#registrationFields label{
   display:block;
   color:#e7d4ac;
   margin:14px 0 7px;
 }
 #myCustomerProfile input,
-#myCustomerProfile textarea{
+#myCustomerProfile textarea,
+#myCustomerProfile select,
+#registrationFields input,
+#registrationFields textarea,
+#registrationFields select{
   display:block;
   width:100%;
   padding:12px;
@@ -214,10 +220,12 @@ style.textContent=`
   box-sizing:border-box;
   font-size:16px;
 }
-#myCustomerProfile textarea{
+#myCustomerProfile textarea,
+#registrationFields textarea{
   min-height:80px;
 }
-#myCustomerProfile button{
+#myCustomerProfile button,
+#registrationFields button{
   display:block;
   width:100%;
   background:#d4b46c;
@@ -238,7 +246,8 @@ style.textContent=`
   border-radius:8px;
   margin-bottom:15px;
 }
-#shopProfileNotice[hidden]{
+#shopProfileNotice[hidden],
+#registrationFields[hidden]{
   display:none!important;
 }
 @media(max-width:600px){
@@ -256,10 +265,120 @@ style.textContent=`
 
 document.head.appendChild(style);
 
-/* CLIENT PROFILE */
+/* =====================================
+   PROFIL CLIENT PERMANENT
+===================================== */
 
 function cleanName(name){
   return name==='Neuer Kunde'?'':name||'';
+}
+
+function validType(type){
+  return ['private','business'].includes(type);
+}
+
+function completeProfile(p){
+  return !!(
+    p &&
+    cleanName(p.full_name).trim() &&
+    String(p.phone||'').trim() &&
+    String(p.address||'').trim() &&
+    validType(p.customer_type)
+  );
+}
+
+function typeOptions(){
+  return `
+    <option value="">Choisir / اختر</option>
+    <option value="private">
+      Particulier / فرد
+    </option>
+    <option value="business">
+      Professionnel / مهني
+    </option>
+  `;
+}
+
+function profileFields(prefix){
+  return `
+    <label for="${prefix}Name">
+      Nom complet / الاسم الكامل
+    </label>
+    <input id="${prefix}Name"
+      type="text"
+      autocomplete="name"
+      maxlength="150">
+
+    <label for="${prefix}Type">
+      Type de client / نوع الحريف
+    </label>
+    <select id="${prefix}Type">
+      ${typeOptions()}
+    </select>
+
+    <label for="${prefix}Company">
+      Entreprise (facultatif) / الشركة (اختياري)
+    </label>
+    <input id="${prefix}Company"
+      type="text"
+      autocomplete="organization"
+      maxlength="150">
+
+    <label for="${prefix}Phone">
+      Téléphone / الهاتف
+    </label>
+    <input id="${prefix}Phone"
+      type="tel"
+      autocomplete="tel"
+      maxlength="40">
+
+    <label for="${prefix}Address">
+      Adresse / العنوان
+    </label>
+    <textarea id="${prefix}Address"
+      autocomplete="street-address"
+      maxlength="500"></textarea>
+  `;
+}
+
+function readProfile(prefix){
+  return {
+    full_name:val(prefix+'Name'),
+    customer_type:val(prefix+'Type'),
+    company_name:val(prefix+'Company'),
+    phone:val(prefix+'Phone'),
+    address:val(prefix+'Address')
+  };
+}
+
+function validateProfile(p){
+  if(!cleanName(p.full_name).trim()){
+    throw Error('Nom obligatoire / الاسم إجباري');
+  }
+
+  if(!p.phone){
+    throw Error('Téléphone obligatoire / الهاتف إجباري');
+  }
+
+  if(!p.address){
+    throw Error('Adresse obligatoire / العنوان إجباري');
+  }
+
+  if(!validType(p.customer_type)){
+    throw Error('Choisissez le type de client / اختر نوع الحريف');
+  }
+}
+
+async function saveProfile(p){
+  validateProfile(p);
+
+  check(await db.rpc('update_my_profile',{
+    p_full_name:p.full_name,
+    p_phone:p.phone,
+    p_address:p.address,
+    p_company_name:p.company_name||'',
+    p_customer_type:p.customer_type
+  }));
 }
 
 function shopNotice(text){
@@ -276,6 +395,19 @@ function shopNotice(text){
   notice.hidden=!text;
 }
 
+function lockShopProfile(locked){
+  for(const id of [
+    'customer',
+    'phone',
+    'address',
+    'onlineEmail'
+  ]){
+    if(el(id))el(id).readOnly=locked;
+  }
+
+  if(el('type'))el('type').disabled=locked;
+}
+
 function fillShopProfile(){
   if(!myProfile)return;
 
@@ -290,13 +422,21 @@ function fillShopProfile(){
     if(el(id))el(id).value=value||'';
   }
 
-  if(fields.customer&&fields.phone){
+  if(validType(myProfile.customer_type)){
+    el('type').value=myProfile.customer_type;
+  }
+
+  const complete=completeProfile(myProfile);
+
+  lockShopProfile(complete);
+
+  if(complete){
     shopNotice(
-      '✓ Client connecté — Données enregistrées / الحريف متصل — البيانات محفوظة'
+      '✓ Client connecté — Données enregistrées. Modification dans votre profil. / الحريف متصل — البيانات محفوظة. يمكنك تعديلها في ملفك الشخصي.'
     );
   }else{
     shopNotice(
-      'Complétez votre profil / أكمل ملفك الشخصي'
+      'Complétez vos données une seule fois / أكمل بياناتك مرة واحدة'
     );
   }
 }
@@ -305,14 +445,32 @@ function clearShopProfile(){
   profileVersion++;
   myProfile=null;
 
+  lockShopProfile(false);
+
   for(const id of [
-    'customer','phone','address','onlineEmail'
+    'customer',
+    'phone',
+    'address',
+    'onlineEmail'
   ]){
     if(el(id))el(id).value='';
   }
 
+  if(el('type'))el('type').selectedIndex=0;
+
   shopNotice('');
   el('myCustomerProfile')?.remove();
+}
+
+async function fetchCustomer(account){
+  return check(
+    await db.from('customers')
+      .select(
+        'full_name,company_name,phone,email,address,customer_type'
+      )
+      .eq('user_id',account.id)
+      .maybeSingle()
+  );
 }
 
 async function loadMyProfile(){
@@ -325,7 +483,7 @@ async function loadMyProfile(){
   if(version!==profileVersion)return;
 
   if(!session){
-    if(myProfile)clearShopProfile();
+    clearShopProfile();
     return;
   }
 
@@ -335,12 +493,42 @@ async function loadMyProfile(){
 
   if(version!==profileVersion||!account)return;
 
-  const profile=check(
-    await db.from('customers')
-      .select('full_name,company_name,phone,email,address')
-      .eq('user_id',account.id)
-      .maybeSingle()
-  );
+  let profile=await fetchCustomer(account);
+
+  if(version!==profileVersion)return;
+
+  if(profile&&!completeProfile(profile)){
+    const metadata=account.user_metadata?.registration_profile;
+
+    if(metadata){
+      const combined={
+        full_name:
+          cleanName(profile.full_name)||
+          metadata.full_name||'',
+
+        phone:
+          profile.phone||
+          metadata.phone||'',
+
+        address:
+          profile.address||
+          metadata.address||'',
+
+        company_name:
+          profile.company_name||
+          metadata.company_name||'',
+
+        customer_type:
+          profile.customer_type||
+          metadata.customer_type||''
+      };
+
+      if(completeProfile(combined)){
+        await saveProfile(combined);
+        profile=await fetchCustomer(account);
+      }
+    }
+  }
 
   if(version!==profileVersion)return;
 
@@ -352,6 +540,8 @@ async function loadMyProfile(){
   if(myProfile){
     fillShopProfile();
   }else{
+    clearShopProfile();
+
     shopNotice(
       'Profil client indisponible / الملف الشخصي غير متاح'
     );
@@ -371,6 +561,7 @@ function renderMyProfile(){
   if(!myProfile){
     panel.textContent=
       'Profil client indisponible. Contactez-nous. / الملف الشخصي غير متاح. اتصل بنا.';
+
     el('cloudRows').prepend(panel);
     return;
   }
@@ -380,40 +571,17 @@ function renderMyProfile(){
 
     <h3>Mon profil / ملفي الشخصي</h3>
 
-    <label for="profileName">
-      Nom complet / الاسم الكامل
-    </label>
-    <input id="profileName"
-      type="text"
-      autocomplete="name"
-      maxlength="150">
+    <p>
+      Vos données sont enregistrées pour vos prochaines commandes.
+      / بياناتك محفوظة للطلبات القادمة.
+    </p>
 
-    <label for="profileCompany">
-      Entreprise (facultatif) / الشركة (اختياري)
-    </label>
-    <input id="profileCompany"
-      type="text"
-      autocomplete="organization"
-      maxlength="150">
-
-    <label for="profilePhone">
-      Téléphone / الهاتف
-    </label>
-    <input id="profilePhone"
-      type="tel"
-      autocomplete="tel"
-      maxlength="40">
-
-    <label for="profileAddress">
-      Adresse / العنوان
-    </label>
-    <textarea id="profileAddress"
-      autocomplete="street-address"
-      maxlength="500"></textarea>
+    ${profileFields('profile')}
 
     <label for="profileEmail">
       E-mail / البريد الإلكتروني
     </label>
+
     <input id="profileEmail"
       type="email"
       readonly>
@@ -439,6 +607,9 @@ function renderMyProfile(){
   el('profileAddress').value=
     myProfile.address||'';
 
+  el('profileType').value=
+    myProfile.customer_type||'';
+
   el('profileEmail').value=
     myProfile.email||'';
 
@@ -449,25 +620,9 @@ function renderMyProfile(){
     button.disabled=true;
 
     try{
-      if(!val('profileName')){
-        throw Error(
-          'Nom obligatoire / الاسم إجباري'
-        );
-      }
+      const data=readProfile('profile');
 
-      if(!val('profilePhone')){
-        throw Error(
-          'Téléphone obligatoire / الهاتف إجباري'
-        );
-      }
-
-      check(await db.rpc('update_my_profile',{
-        p_full_name:val('profileName'),
-        p_phone:val('profilePhone'),
-        p_address:val('profileAddress'),
-        p_company_name:val('profileCompany')
-      }));
-
+      await saveProfile(data);
       await loadMyProfile();
 
       message.style.color='#86efac';
@@ -480,13 +635,16 @@ function renderMyProfile(){
 
       message.textContent=
         'Erreur / خطأ : '+e.message;
+
     }finally{
       button.disabled=false;
     }
   });
 }
 
-/* COMMANDES ET FACTURES */
+/* =====================================
+   COMMANDES ET FACTURES
+===================================== */
 
 function statusBadge(status){
   const states={
@@ -666,7 +824,9 @@ function renderPayments(payments,reversals,invoices){
   }).join('');
 }
 
-/* ESPACE CLIENT */
+/* =====================================
+   ESPACE CLIENT
+===================================== */
 
 async function refresh(){
   if(recovery){
@@ -702,10 +862,14 @@ async function refresh(){
   try{
     await loadMyProfile();
     renderMyProfile();
+
   }catch(e){
-    myProfile=null;
+    clearShopProfile();
     renderMyProfile();
-    msg('Profil indisponible / الملف الشخصي غير متاح');
+
+    msg(
+      'Profil indisponible / الملف الشخصي غير متاح'
+    );
   }
 
   const [
@@ -834,6 +998,13 @@ async function refresh(){
         .order('created_at',{ascending:false})
     );
 
+    const visibleRequests=admin
+      ?requests
+      :requests.filter(r=>
+        r.user_id===user.id ||
+        ownCustomers.some(c=>c.id===r.customer_id)
+      );
+
     const section=document.createElement('section');
 
     section.innerHTML=
@@ -842,7 +1013,7 @@ async function refresh(){
         'طلبات الإنترنت'
       )}</h3>`;
 
-    for(const r of requests){
+    for(const r of visibleRequests){
       const item=document.createElement('div');
 
       item.innerHTML=card(
@@ -902,7 +1073,9 @@ async function refresh(){
   }
 }
 
-/* CONNEXION */
+/* =====================================
+   CONNEXION
+===================================== */
 
 bind('cloudSignIn',async()=>{
   check(await db.auth.signInWithPassword({
@@ -912,6 +1085,10 @@ bind('cloudSignIn',async()=>{
 
   el('cloudPassword').value='';
 
+  if(el('registrationFields')){
+    el('registrationFields').hidden=true;
+  }
+
   await refresh();
 
   msg(
@@ -919,9 +1096,51 @@ bind('cloudSignIn',async()=>{
   );
 });
 
-/* INSCRIPTION */
+/* =====================================
+   INSCRIPTION COMPLETE
+===================================== */
+
+const registration=document.createElement('div');
+
+registration.id='registrationFields';
+registration.hidden=true;
+
+registration.innerHTML=`
+  <h3>Créer un compte / إنشاء حساب</h3>
+
+  <p>
+    Remplissez vos données une seule fois.
+    / أدخل بياناتك مرة واحدة فقط.
+  </p>
+
+  ${profileFields('reg')}
+
+  <button id="registerConfirm" type="button">
+    Créer mon compte / إنشاء حسابي
+  </button>
+
+  <button id="registerCancel" type="button">
+    Annuler / إلغاء
+  </button>
+`;
+
+el('cloudLogin').appendChild(registration);
 
 bind('cloudSignUp',async()=>{
+  registration.hidden=false;
+
+  msg(
+    'Complétez vos informations / أكمل بياناتك'
+  );
+
+  el('regName').focus();
+});
+
+bind('registerCancel',async()=>{
+  registration.hidden=true;
+});
+
+bind('registerConfirm',async()=>{
   const email=val('cloudEmail');
   const password=el('cloudPassword').value;
 
@@ -937,22 +1156,44 @@ bind('cloudSignUp',async()=>{
     );
   }
 
+  const profile=readProfile('reg');
+
+  validateProfile(profile);
+
   const data=check(await db.auth.signUp({
     email,
     password,
     options:{
-      emailRedirectTo:URL_SITE
+      emailRedirectTo:URL_SITE,
+      data:{
+        registration_profile:profile
+      }
     }
   }));
 
   el('cloudPassword').value='';
 
+  registration.hidden=true;
+
+  for(const id of [
+    'regName',
+    'regCompany',
+    'regPhone',
+    'regAddress',
+    'regType'
+  ]){
+    el(id).value='';
+  }
+
   if(data.session){
     await refresh();
 
     msg(
-      'Compte créé. Complétez votre profil. / تم إنشاء الحساب. أكمل ملفك الشخصي'
+      completeProfile(myProfile)
+        ?'Compte créé. Données enregistrées. / تم إنشاء الحساب وحفظ البيانات'
+        :'Compte créé. Vérifiez votre profil. / تم إنشاء الحساب. تحقق من ملفك الشخصي'
     );
+
   }else{
     msg(
       'Vérifiez votre boîte e-mail pour confirmer votre inscription / تحقق من بريدك الإلكتروني لتأكيد التسجيل'
@@ -960,7 +1201,9 @@ bind('cloudSignUp',async()=>{
   }
 });
 
-/* DECONNEXION */
+/* =====================================
+   DECONNEXION
+===================================== */
 
 function resetAccountUI(){
   user=null;
@@ -976,6 +1219,19 @@ function resetAccountUI(){
   el('cloudLogout').hidden=true;
   el('cloudChangePassword').hidden=true;
   el('cloudReset').hidden=true;
+
+  registration.hidden=true;
+
+  for(const id of [
+    'regName',
+    'regCompany',
+    'regPhone',
+    'regAddress',
+    'regType',
+    'cloudPassword'
+  ]){
+    if(el(id))el(id).value='';
+  }
 
   for(const id of [
     'cloudCustomers',
@@ -997,7 +1253,9 @@ bind('cloudLogout',async()=>{
   );
 });
 
-/* ADMINISTRATION */
+/* =====================================
+   ADMINISTRATION
+===================================== */
 
 const insert=async(t,v,success)=>{
   if(!admin){
@@ -1016,6 +1274,7 @@ const insert=async(t,v,success)=>{
       ' — Affichage non actualisé / لم يتم تحديث العرض : '+
       e.message
     );
+
     return;
   }
 
@@ -1090,7 +1349,9 @@ bind('cloudReload',async()=>{
   );
 });
 
-/* NAVIGATION */
+/* =====================================
+   NAVIGATION
+===================================== */
 
 const oldShow=window.show;
 
@@ -1111,6 +1372,8 @@ window.show=function(id){
 
   if(id==='shop'&&!recovery){
     loadMyProfile().catch(()=>{
+      clearShopProfile();
+
       shopNotice(
         'Profil indisponible / الملف الشخصي غير متاح'
       );
@@ -1118,7 +1381,9 @@ window.show=function(id){
   }
 };
 
-/* BOUTIQUE */
+/* =====================================
+   BOUTIQUE
+===================================== */
 
 const submit=form.querySelector('button');
 const notice=el('onlineNotice');
@@ -1160,19 +1425,19 @@ ts.onerror=()=>report(
 
 document.head.appendChild(ts);
 
+/* =====================================
+   COMMANDE AVEC PROFIL PERMANENT
+===================================== */
+
 form.onsubmit=async e=>{
   e.preventDefault();
 
   if(sending)return;
 
-  const token=widget===null
-    ?''
-    :turnstile.getResponse(widget);
-
-  if(!token){
+  if(recovery){
     report(
-      'Veuillez terminer la vérification',
-      'يرجى إكمال التحقق'
+      'Terminez la modification du mot de passe.',
+      'أكمل تغيير كلمة المرور'
     );
     return;
   }
@@ -1180,20 +1445,124 @@ form.onsubmit=async e=>{
   sending=true;
   submit.disabled=true;
 
+  let orderSent=false;
+
   try{
     const session=check(
       await db.auth.getSession()
     ).session;
 
-    const headers={
-      'Content-Type':'application/json',
-      'apikey':KEY
+    if(!session){
+      report(
+        'Connectez-vous ou créez un compte pour commander.',
+        'سجل الدخول أو أنشئ حسابا للطلب'
+      );
+
+      window.show('account');
+      return;
+    }
+
+    const account=check(
+      await db.auth.getUser()
+    ).user;
+
+    if(!account){
+      throw Error(
+        'Connexion requise / تسجيل الدخول إجباري'
+      );
+    }
+
+    let profile=await fetchCustomer(account);
+
+    if(!profile){
+      throw Error(
+        'Profil client introuvable / الملف الشخصي غير موجود'
+      );
+    }
+
+    if(!completeProfile(profile)){
+      const data={
+        full_name:
+          cleanName(profile.full_name)||
+          val('customer'),
+
+        phone:
+          profile.phone||
+          val('phone'),
+
+        address:
+          profile.address||
+          val('address'),
+
+        company_name:
+          profile.company_name||'',
+
+        customer_type:
+          validType(profile.customer_type)
+            ?profile.customer_type
+            :val('type')
+      };
+
+      await saveProfile(data);
+
+      profile=await fetchCustomer(account);
+    }
+
+    if(!completeProfile(profile)){
+      throw Error(
+        'Complétez votre profil / أكمل ملفك الشخصي'
+      );
+    }
+
+    myProfile={
+      ...profile,
+      email:account.email
     };
 
-    if(session){
-      headers.Authorization=
-        'Bearer '+session.access_token;
+    fillShopProfile();
+
+    const token=widget===null
+      ?''
+      :turnstile.getResponse(widget);
+
+    if(!token){
+      report(
+        'Veuillez terminer la vérification',
+        'يرجى إكمال التحقق'
+      );
+
+      return;
     }
+
+    const quantity=Number(val('qty'));
+
+    if(!Number.isFinite(quantity)||quantity<=0){
+      throw Error(
+        'Quantité invalide / كمية غير صالحة'
+      );
+    }
+
+    const delivery=val('handover');
+
+    const currentSession=check(
+      await db.auth.getSession()
+    ).session;
+
+    if(
+      !currentSession||
+      currentSession.user.id!==account.id
+    ){
+      throw Error(
+        'Reconnectez-vous / سجل الدخول من جديد'
+      );
+    }
+
+    const headers={
+      'Content-Type':'application/json',
+      'apikey':KEY,
+      'Authorization':
+        'Bearer '+currentSession.access_token
+    };
 
     const response=await fetch(
       URL_DB+'/functions/v1/submit-order',
@@ -1201,16 +1570,25 @@ form.onsubmit=async e=>{
         method:'POST',
         headers,
         body:JSON.stringify({
-          full_name:val('customer'),
-          phone:val('phone'),
-          email:session?.user?.email||
-            val('onlineEmail')||'',
-          delivery_method:val('handover'),
-          address:val('address'),
+
+          full_name:profile.full_name,
+
+          phone:profile.phone,
+
+          email:account.email,
+
+          delivery_method:delivery,
+
+          address:profile.address,
+
           description:
-            'OM EZZIN INTENSE · 1 kg · '+val('type'),
-          quantity:Number(val('qty')),
+            'OM EZZIN INTENSE · 1 kg · '+
+            profile.customer_type,
+
+          quantity:quantity,
+
           turnstile_token:token
+
         })
       }
     );
@@ -1221,25 +1599,35 @@ form.onsubmit=async e=>{
       throw Error('HTTP '+response.status);
     }
 
+    orderSent=true;
+
     form.reset();
 
     el('address').required=
       el('handover').value==='delivery';
 
-    el('qty').dispatchEvent(new Event('input'));
-
     fillShopProfile();
 
+    el('qty').dispatchEvent(new Event('input'));
+
     report(
-      'Demande reçue. En attente de confirmation.',
-      'تم استلام الطلب، في انتظار التأكيد'
+      '✓ Demande reçue. Vos données restent enregistrées.',
+      'تم استلام الطلب. بياناتك محفوظة للطلبات القادمة'
     );
 
   }catch(e){
-    report(
-      'Envoi non confirmé. Contactez-nous avant de réessayer. '+e.message,
-      'لم يتم تأكيد الإرسال. اتصل بنا قبل إعادة المحاولة'
-    );
+    if(orderSent){
+      report(
+        'Commande reçue. Actualisez la page.',
+        'تم استلام الطلب. قم بتحديث الصفحة'
+      );
+    }else{
+      report(
+        'Envoi non confirmé : '+e.message,
+        'لم يتم تأكيد الإرسال. تحقق من البيانات قبل إعادة المحاولة'
+      );
+    }
+
   }finally{
     sending=false;
     submit.disabled=false;
@@ -1250,7 +1638,9 @@ form.onsubmit=async e=>{
   }
 };
 
-/* MOT DE PASSE */
+/* =====================================
+   MOT DE PASSE
+===================================== */
 
 function openReset(){
   root.hidden=false;
@@ -1338,7 +1728,9 @@ bind('cloudSetPassword',async()=>{
   );
 });
 
-/* SESSION */
+/* =====================================
+   SESSION
+===================================== */
 
 db.auth.onAuthStateChange(event=>{
   if(event==='PASSWORD_RECOVERY'){
@@ -1351,7 +1743,9 @@ db.auth.onAuthStateChange(event=>{
   }
 });
 
-/* INITIALISATION */
+/* =====================================
+   INITIALISATION
+===================================== */
 
 el('cloudSignIn').disabled=false;
 
@@ -1380,6 +1774,7 @@ msg(
         openReset();
       }else{
         recovery=false;
+
         window.show('account');
 
         msg(

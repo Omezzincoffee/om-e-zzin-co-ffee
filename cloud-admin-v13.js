@@ -2,7 +2,11 @@
 'use strict';
 
 const el=id=>document.getElementById(id);
-const msg=s=>el('cloudMessage').textContent=s;
+const msg=(s,success=false)=>{
+  const m=el('cloudMessage');
+  m.textContent=s;
+  m.classList.toggle('om-registration-success',success);
+};
 
 if(!window.supabase){
   msg('Bibliothèque indisponible / المكتبة غير متاحة');
@@ -93,6 +97,14 @@ function date(v){
 const style=document.createElement('style');
 
 style.textContent=`
+#cloudMessage.om-registration-success{
+  color:#86efac!important;
+  background:#163b26;
+  border:1px solid #47845b;
+  border-radius:10px;
+  padding:16px;
+  font-weight:bold;
+}
 #cloudRows{
   color:#f5f5f5;
   width:100%;
@@ -799,6 +811,8 @@ function renderInvoices(
       bi('Facture','فاتورة')+
       ' #'+E(i.invoice_number),
 
+      meta('Matricule fiscal','المعرف الجبائي','1839957 N/N/C/000')+
+
       meta('Client','الحريف',c?.full_name||'—')+
 
       meta('Date','التاريخ',date(i.issued_at))+
@@ -1204,13 +1218,13 @@ function mountRegistration(){
       await refresh();
 
       msg(
-        'Compte créé / تم إنشاء الحساب'
+        '✓ Compte créé avec succès / تم إنشاء الحساب بنجاح',true
       );
 
     }else{
 
       msg(
-        'Vérifiez votre boîte e-mail pour confirmer votre inscription / تحقق من بريدك الإلكتروني لتأكيد التسجيل'
+        '✓ Demande d’inscription reçue. Confirmez votre adresse e-mail / تم استلام طلب التسجيل. يرجى تأكيد بريدك الإلكتروني',true
       );
     }
   });
@@ -2704,6 +2718,7 @@ td{
   <div class="subtitle">
     TUNISIE · تونس
   </div>
+  <p>Matricule fiscal / المعرف الجبائي : <bdi dir="ltr">1839957 N/N/C/000</bdi></p>
 
 </div>
 

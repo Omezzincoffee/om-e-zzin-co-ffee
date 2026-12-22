@@ -1,24 +1,36 @@
 (()=>{
+'use strict';
+
+const el=id=>document.getElementById(id);
+const msg=s=>el('cloudMessage').textContent=s;
+
 if(!window.supabase){
-  document.getElementById('cloudMessage').textContent=
-    'Bibliothèque indisponible / المكتبة غير متاحة';
+  msg('Bibliothèque indisponible / المكتبة غير متاحة');
   return;
 }
 
+const URL_SITE='https://omezzincoffee.github.io/om-e-zzin-co-ffee/';
+const URL_DB='https://amixzpaqxqjcphcnvkme.supabase.co';
+const KEY='sb_publishable_N_asUTH_lP2AWqcF9V-7iw_8JADsXYg';
+
+const db=supabase.createClient(URL_DB,KEY);
+const root=el('cloudPortal');
+const form=el('form');
+
+let user=null;
+let admin=false;
+let myProfile=null;
+let profileVersion=0;
+
 const initialUrl=new URL(location.href);
 const hashParams=new URLSearchParams(initialUrl.hash.slice(1));
-const linkType=hashParams.get('type')||initialUrl.searchParams.get('type');
+const linkType=hashParams.get('type')||
+  initialUrl.searchParams.get('type');
+
 let recovery=['recovery','invite'].includes(linkType);
-const linkError=hashParams.get('error_description')||initialUrl.searchParams.get('error_description');
 
-const db=supabase.createClient(
-  'https://amixzpaqxqjcphcnvkme.supabase.co',
-  'sb_publishable_N_asUTH_lP2AWqcF9V-7iw_8JADsXYg'
-);
-
-const el=id=>document.getElementById(id);
-const root=el('cloudPortal');
-let user=null,admin=false;
+const linkError=hashParams.get('error_description')||
+  initialUrl.searchParams.get('error_description');
 
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({
   '&':'&amp;',
@@ -29,7 +41,6 @@ const E=s=>String(s??'').replace(/[&<>"']/g,c=>({
 }[c]));
 
 const val=id=>el(id).value.trim();
-const msg=s=>el('cloudMessage').textContent=s;
 
 const check=r=>{
   if(r.error)throw Error(r.error.message);
@@ -39,6 +50,7 @@ const check=r=>{
 const run=async fn=>{
   if(root.dataset.busy)return;
   root.dataset.busy='1';
+
   try{
     await fn();
   }catch(e){
@@ -48,12 +60,20 @@ const run=async fn=>{
   }
 };
 
-const bi=(fr,ar)=>`<span lang="fr">${E(fr)}</span> / <span lang="ar" dir="rtl">${E(ar)}</span>`;
+function bind(id,fn){
+  if(el(id))el(id).onclick=()=>run(fn);
+}
+
+const bi=(fr,ar)=>
+  `<span lang="fr">${E(fr)}</span> /
+   <span lang="ar" dir="rtl">${E(ar)}</span>`;
 
 function money(v,currency='TND'){
   if(v==null||v==='')return '—';
+
   const n=Number(v);
   if(!Number.isFinite(n))return '—';
+
   return new Intl.NumberFormat('fr-TN',{
     minimumFractionDigits:3,
     maximumFractionDigits:3
@@ -62,8 +82,10 @@ function money(v,currency='TND'){
 
 function date(v){
   if(!v)return '—';
+
   const d=new Date(v);
   if(Number.isNaN(d.getTime()))return '—';
+
   return new Intl.DateTimeFormat('fr-TN',{
     dateStyle:'medium',
     timeStyle:'short',
@@ -71,7 +93,10 @@ function date(v){
   }).format(d);
 }
 
+/* DESIGN */
+
 const style=document.createElement('style');
+
 style.textContent=`
 #cloudRows{
   color:#f5f5f5;
@@ -168,6 +193,54 @@ style.textContent=`
   letter-spacing:2px;
   margin-top:20px;
 }
+#myCustomerProfile{
+  background:#10293c!important;
+  border:1px solid #d4b46c;
+}
+#myCustomerProfile label{
+  display:block;
+  color:#e7d4ac;
+  margin:14px 0 7px;
+}
+#myCustomerProfile input,
+#myCustomerProfile textarea{
+  display:block;
+  width:100%;
+  padding:12px;
+  background:#fff;
+  color:#172b3b;
+  border:1px solid #d4b46c;
+  border-radius:8px;
+  box-sizing:border-box;
+  font-size:16px;
+}
+#myCustomerProfile textarea{
+  min-height:80px;
+}
+#myCustomerProfile button{
+  display:block;
+  width:100%;
+  background:#d4b46c;
+  color:#10293c;
+  padding:14px;
+  margin-top:20px;
+  border:0;
+  border-radius:8px;
+  font-size:16px;
+  font-weight:bold;
+  cursor:pointer;
+}
+#shopProfileNotice{
+  background:#163b26;
+  color:#86efac;
+  border:1px solid #47845b;
+  padding:14px;
+  border-radius:8px;
+  margin-bottom:15px;
+}
+#shopProfileNotice[hidden]{
+  display:none!important;
+}
 @media(max-width:600px){
   #cloudRows .oc-grid{
     grid-template-columns:1fr;
@@ -180,14 +253,255 @@ style.textContent=`
   }
 }
 `;
+
 document.head.appendChild(style);
+
+/* CLIENT PROFILE */
+
+function cleanName(name){
+  return name==='Neuer Kunde'?'':name||'';
+}
+
+function shopNotice(text){
+  let notice=el('shopProfileNotice');
+
+  if(!notice){
+    notice=document.createElement('div');
+    notice.id='shopProfileNotice';
+    notice.setAttribute('role','status');
+    form.prepend(notice);
+  }
+
+  notice.textContent=text;
+  notice.hidden=!text;
+}
+
+function fillShopProfile(){
+  if(!myProfile)return;
+
+  const fields={
+    customer:cleanName(myProfile.full_name),
+    phone:myProfile.phone,
+    address:myProfile.address,
+    onlineEmail:myProfile.email
+  };
+
+  for(const [id,value] of Object.entries(fields)){
+    if(el(id))el(id).value=value||'';
+  }
+
+  if(fields.customer&&fields.phone){
+    shopNotice(
+      '✓ Client connecté — Données enregistrées / الحريف متصل — البيانات محفوظة'
+    );
+  }else{
+    shopNotice(
+      'Complétez votre profil / أكمل ملفك الشخصي'
+    );
+  }
+}
+
+function clearShopProfile(){
+  profileVersion++;
+  myProfile=null;
+
+  for(const id of [
+    'customer','phone','address','onlineEmail'
+  ]){
+    if(el(id))el(id).value='';
+  }
+
+  shopNotice('');
+  el('myCustomerProfile')?.remove();
+}
+
+async function loadMyProfile(){
+  const version=++profileVersion;
+
+  const session=check(
+    await db.auth.getSession()
+  ).session;
+
+  if(version!==profileVersion)return;
+
+  if(!session){
+    if(myProfile)clearShopProfile();
+    return;
+  }
+
+  const account=check(
+    await db.auth.getUser()
+  ).user;
+
+  if(version!==profileVersion||!account)return;
+
+  const profile=check(
+    await db.from('customers')
+      .select('full_name,company_name,phone,email,address')
+      .eq('user_id',account.id)
+      .maybeSingle()
+  );
+
+  if(version!==profileVersion)return;
+
+  myProfile=profile?{
+    ...profile,
+    email:account.email
+  }:null;
+
+  if(myProfile){
+    fillShopProfile();
+  }else{
+    shopNotice(
+      'Profil client indisponible / الملف الشخصي غير متاح'
+    );
+  }
+}
+
+function renderMyProfile(){
+  el('myCustomerProfile')?.remove();
+
+  if(!user)return;
+
+  const panel=document.createElement('section');
+
+  panel.id='myCustomerProfile';
+  panel.className='oc-card';
+
+  if(!myProfile){
+    panel.textContent=
+      'Profil client indisponible. Contactez-nous. / الملف الشخصي غير متاح. اتصل بنا.';
+    el('cloudRows').prepend(panel);
+    return;
+  }
+
+  panel.innerHTML=`
+    <div class="oc-brand">OM EZZIN COFFEE</div>
+
+    <h3>Mon profil / ملفي الشخصي</h3>
+
+    <label for="profileName">
+      Nom complet / الاسم الكامل
+    </label>
+    <input id="profileName"
+      type="text"
+      autocomplete="name"
+      maxlength="150">
+
+    <label for="profileCompany">
+      Entreprise (facultatif) / الشركة (اختياري)
+    </label>
+    <input id="profileCompany"
+      type="text"
+      autocomplete="organization"
+      maxlength="150">
+
+    <label for="profilePhone">
+      Téléphone / الهاتف
+    </label>
+    <input id="profilePhone"
+      type="tel"
+      autocomplete="tel"
+      maxlength="40">
+
+    <label for="profileAddress">
+      Adresse / العنوان
+    </label>
+    <textarea id="profileAddress"
+      autocomplete="street-address"
+      maxlength="500"></textarea>
+
+    <label for="profileEmail">
+      E-mail / البريد الإلكتروني
+    </label>
+    <input id="profileEmail"
+      type="email"
+      readonly>
+
+    <button id="profileSave" type="button">
+      Enregistrer / حفظ البيانات
+    </button>
+
+    <p id="profileMessage" role="status"></p>
+  `;
+
+  el('cloudRows').prepend(panel);
+
+  el('profileName').value=
+    cleanName(myProfile.full_name);
+
+  el('profileCompany').value=
+    myProfile.company_name||'';
+
+  el('profilePhone').value=
+    myProfile.phone||'';
+
+  el('profileAddress').value=
+    myProfile.address||'';
+
+  el('profileEmail').value=
+    myProfile.email||'';
+
+  el('profileSave').onclick=()=>run(async()=>{
+    const button=el('profileSave');
+    const message=el('profileMessage');
+
+    button.disabled=true;
+
+    try{
+      if(!val('profileName')){
+        throw Error(
+          'Nom obligatoire / الاسم إجباري'
+        );
+      }
+
+      if(!val('profilePhone')){
+        throw Error(
+          'Téléphone obligatoire / الهاتف إجباري'
+        );
+      }
+
+      check(await db.rpc('update_my_profile',{
+        p_full_name:val('profileName'),
+        p_phone:val('profilePhone'),
+        p_address:val('profileAddress'),
+        p_company_name:val('profileCompany')
+      }));
+
+      await loadMyProfile();
+
+      message.style.color='#86efac';
+
+      message.textContent=
+        '✓ Profil enregistré / تم حفظ البيانات';
+
+    }catch(e){
+      message.style.color='#fca5a5';
+
+      message.textContent=
+        'Erreur / خطأ : '+e.message;
+    }finally{
+      button.disabled=false;
+    }
+  });
+}
+
+/* COMMANDES ET FACTURES */
 
 function statusBadge(status){
   const states={
     paid:['Payée','مدفوعة','paid'],
     unpaid:['Impayée','غير مدفوعة','unpaid'],
-    partial:['Partiellement payée','مدفوعة جزئيا','partial'],
-    partially_paid:['Partiellement payée','مدفوعة جزئيا','partial']
+    partial:[
+      'Partiellement payée',
+      'مدفوعة جزئيا',
+      'partial'
+    ],
+    partially_paid:[
+      'Partiellement payée',
+      'مدفوعة جزئيا',
+      'partial'
+    ]
   };
 
   const s=states[String(status||'').toLowerCase()]
@@ -204,17 +518,24 @@ function orderStatus(status){
     confirmed:['Confirmée','مؤكدة'],
     completed:['Terminée','مكتملة'],
     cancelled:['Annulée','ملغاة'],
-    delivered:['Livrée','تم التسليم']
+    delivered:['Livrée','تم التسليم'],
+    rejected:['Refusée','مرفوضة']
   };
-  return bi(...(states[status]||['Statut inconnu','حالة غير معروفة']));
+
+  return bi(...(
+    states[status]||
+    ['Statut inconnu','حالة غير معروفة']
+  ));
 }
 
 function card(title,body){
   return `<div class="oc-card">
-    <div class="oc-brand">OMEZZIN COFFEE</div>
+    <div class="oc-brand">OM EZZIN COFFEE</div>
     <div class="oc-title">${title}</div>
     ${body}
-    <div class="oc-footer">OMEZZIN COFFEE · TUNISIE</div>
+    <div class="oc-footer">
+      OM EZZIN COFFEE · TUNISIE
+    </div>
   </div>`;
 }
 
@@ -234,24 +555,40 @@ function amount(fr,ar,value,color,currency='TND'){
 }
 
 function renderOrders(orders,customers){
-  if(!orders.length)return bi('Aucune commande','لا توجد طلبات');
+  if(!orders.length){
+    return bi('Aucune commande','لا توجد طلبات');
+  }
 
   return orders.map(o=>{
     const c=customers.find(c=>c.id===o.customer_id);
 
     return card(
       bi('Commande','طلب')+' #'+E(o.order_number),
+
       meta('Client','الحريف',c?.full_name||'—')+
       meta('Date','التاريخ',date(o.created_at))+
       meta('Description','التفاصيل',o.description)+
-      `<div class="oc-meta">${orderStatus(o.status)}</div>`+
-      amount('Total','المجموع',o.total_amount,'#d4b46c',o.currency||'TND')
+
+      `<div class="oc-meta">
+        ${orderStatus(o.status)}
+      </div>`+
+
+      amount(
+        'Total','المجموع',
+        o.total_amount,
+        '#d4b46c',
+        o.currency||'TND'
+      )
     );
   }).join('');
 }
 
-function renderInvoices(invoices,balances,orders,customers){
-  if(!invoices.length)return bi('Aucune facture','لا توجد فواتير');
+function renderInvoices(
+  invoices,balances,orders,customers
+){
+  if(!invoices.length){
+    return bi('Aucune facture','لا توجد فواتير');
+  }
 
   return invoices.map(i=>{
     const b=balances.find(b=>b.invoice_id===i.id);
@@ -270,25 +607,36 @@ function renderInvoices(invoices,balances,orders,customers){
       statusBadge(b?.payment_status)+
 
       `<div class="oc-grid">
-        ${amount('Total','المجموع',
+
+        ${amount(
+          'Total','المجموع',
           b?.total_amount??i.total_amount,
-          '#d4b46c',currency)}
+          '#d4b46c',currency
+        )}
 
-        ${amount('Montant payé','المبلغ المدفوع',
+        ${amount(
+          'Montant payé','المبلغ المدفوع',
           b?.paid_amount,
-          '#86efac',currency)}
+          '#86efac',currency
+        )}
 
-        ${amount('Reste à payer','المبلغ المتبقي',
+        ${amount(
+          'Reste à payer','المبلغ المتبقي',
           b?.remaining_amount,
-          Number(b?.remaining_amount)>0?'#fca5a5':'#d4b46c',
-          currency)}
+          Number(b?.remaining_amount)>0
+            ?'#fca5a5':'#d4b46c',
+          currency
+        )}
+
       </div>`
     );
   }).join('');
 }
 
 function renderPayments(payments,reversals,invoices){
-  if(!payments.length)return bi('Aucun paiement','لا توجد دفوعات');
+  if(!payments.length){
+    return bi('Aucun paiement','لا توجد دفوعات');
+  }
 
   return payments.map(p=>{
     const r=reversals.find(r=>r.payment_id===p.id);
@@ -300,11 +648,16 @@ function renderPayments(payments,reversals,invoices){
       meta('Facture','الفاتورة',i?.invoice_number??'—')+
       meta('Date','التاريخ',date(p.created_at))+
 
-      amount('Montant','المبلغ',p.amount,'#d4b46c',
-        p.currency||i?.currency||'TND')+
+      amount(
+        'Montant','المبلغ',
+        p.amount,'#d4b46c',
+        p.currency||i?.currency||'TND'
+      )+
 
       `<div class="oc-status ${r?'oc-unpaid':'oc-paid'}">
-        ${r?bi('Annulé','ملغى'):bi('Enregistré','تم التسجيل')}
+        ${r
+          ?bi('Annulé','ملغى')
+          :bi('Enregistré','تم التسجيل')}
       </div>`+
 
       (p.note?meta('Note','ملاحظة',p.note):'')+
@@ -313,15 +666,25 @@ function renderPayments(payments,reversals,invoices){
   }).join('');
 }
 
+/* ESPACE CLIENT */
+
 async function refresh(){
   if(recovery){
     openReset();
     return;
   }
 
-  const session=check(await db.auth.getSession()).session;
-  user=session?check(await db.auth.getUser()).user:null;
-  admin=user?check(await db.rpc('is_admin')):false;
+  const session=check(
+    await db.auth.getSession()
+  ).session;
+
+  user=session
+    ?check(await db.auth.getUser()).user
+    :null;
+
+  admin=user
+    ?check(await db.rpc('is_admin'))===true
+    :false;
 
   el('cloudLogin').hidden=!!user;
   el('cloudData').hidden=!user;
@@ -331,66 +694,160 @@ async function refresh(){
   el('cloudReset').hidden=true;
   el('cloudRows').innerHTML='';
 
-  if(!user)return;
+  if(!user){
+    clearShopProfile();
+    return;
+  }
 
-  const [customers,orders,invoices,balances,payments,reversals]=
-    await Promise.all(
-      ['customers','orders','invoices','invoice_balances','payments','payment_reversals']
-      .map(async t=>check(await db.from(t).select('*')))
+  try{
+    await loadMyProfile();
+    renderMyProfile();
+  }catch(e){
+    myProfile=null;
+    renderMyProfile();
+    msg('Profil indisponible / الملف الشخصي غير متاح');
+  }
+
+  const [
+    customers,
+    orders,
+    invoices,
+    balances,
+    payments,
+    reversals
+  ]=await Promise.all(
+    [
+      'customers',
+      'orders',
+      'invoices',
+      'invoice_balances',
+      'payments',
+      'payment_reversals'
+    ].map(async t=>
+      check(await db.from(t).select('*'))
+    )
+  );
+
+  const ownCustomers=admin
+    ?customers
+    :customers.filter(c=>c.user_id===user.id);
+
+  const ownOrders=admin
+    ?orders
+    :orders.filter(o=>
+      ownCustomers.some(c=>c.id===o.customer_id)
     );
 
-  el('cloudCustomers').innerHTML=customers.map(c=>
-    `<option value="${E(c.id)}">${E(c.full_name)}</option>`
-  ).join('');
+  const ownInvoices=admin
+    ?invoices
+    :invoices.filter(i=>
+      ownOrders.some(o=>o.id===i.order_id)
+    );
 
-  el('cloudOrders').innerHTML=orders
-    .filter(o=>!invoices.some(i=>i.order_id===o.id))
-    .map(o=>`<option value="${E(o.id)}">
-      #${E(o.order_number)} – ${E(money(o.total_amount,o.currency||'TND'))}
-    </option>`).join('');
+  const ownBalances=admin
+    ?balances
+    :balances.filter(b=>
+      ownInvoices.some(i=>i.id===b.invoice_id)
+    );
 
-  el('cloudInvoices').innerHTML=invoices.map(i=>
-    `<option value="${E(i.id)}">
-      #${E(i.invoice_number)} – ${E(money(i.total_amount,i.currency||'TND'))}
-    </option>`
-  ).join('');
+  const ownPayments=admin
+    ?payments
+    :payments.filter(p=>
+      ownInvoices.some(i=>i.id===p.invoice_id)
+    );
 
-  el('cloudPayments').innerHTML=payments
-    .filter(p=>!reversals.some(r=>r.payment_id===p.id))
-    .map(p=>{
-      const i=invoices.find(i=>i.id===p.invoice_id);
-      return `<option value="${E(p.id)}">
-        #${E(i?.invoice_number??'—')} –
-        ${E(money(p.amount,p.currency||i?.currency||'TND'))} –
-        ${E(date(p.created_at))}
-      </option>`;
-    }).join('');
+  const ownReversals=admin
+    ?reversals
+    :reversals.filter(r=>
+      ownPayments.some(p=>p.id===r.payment_id)
+    );
 
-  el('cloudRows').innerHTML=
+  el('cloudCustomers').innerHTML=admin
+    ?customers.map(c=>
+      `<option value="${E(c.id)}">
+        ${E(c.full_name)}
+      </option>`
+    ).join('')
+    :'';
+
+  el('cloudOrders').innerHTML=admin
+    ?orders
+      .filter(o=>!invoices.some(i=>i.order_id===o.id))
+      .map(o=>`<option value="${E(o.id)}">
+        #${E(o.order_number)} –
+        ${E(money(o.total_amount,o.currency||'TND'))}
+      </option>`).join('')
+    :'';
+
+  el('cloudInvoices').innerHTML=admin
+    ?invoices.map(i=>
+      `<option value="${E(i.id)}">
+        #${E(i.invoice_number)} –
+        ${E(money(i.total_amount,i.currency||'TND'))}
+      </option>`
+    ).join('')
+    :'';
+
+  el('cloudPayments').innerHTML=admin
+    ?payments
+      .filter(p=>!reversals.some(r=>r.payment_id===p.id))
+      .map(p=>{
+        const i=invoices.find(i=>i.id===p.invoice_id);
+
+        return `<option value="${E(p.id)}">
+          #${E(i?.invoice_number??'—')} –
+          ${E(money(p.amount,p.currency||i?.currency||'TND'))} –
+          ${E(date(p.created_at))}
+        </option>`;
+      }).join('')
+    :'';
+
+  el('cloudRows').insertAdjacentHTML(
+    'beforeend',
+
     `<h3>${bi('Commandes','الطلبات')}</h3>`+
-    renderOrders(orders,customers)+
-    `<h3>${bi('Factures','الفواتير')}</h3>`+
-    renderInvoices(invoices,balances,orders,customers)+
-    `<h3>${bi('Paiements','الدفوعات')}</h3>`+
-    renderPayments(payments,reversals,invoices);
 
-  msg('');
+    renderOrders(ownOrders,ownCustomers)+
+
+    `<h3>${bi('Factures','الفواتير')}</h3>`+
+
+    renderInvoices(
+      ownInvoices,
+      ownBalances,
+      ownOrders,
+      ownCustomers
+    )+
+
+    `<h3>${bi('Paiements','الدفوعات')}</h3>`+
+
+    renderPayments(
+      ownPayments,
+      ownReversals,
+      ownInvoices
+    )
+  );
 
   try{
     const requests=check(
       await db.from('online_order_requests')
-      .select('*')
-      .order('created_at',{ascending:false})
+        .select('*')
+        .order('created_at',{ascending:false})
     );
 
     const section=document.createElement('section');
-    section.innerHTML=`<h3>${bi('Demandes en ligne','طلبات الإنترنت')}</h3>`;
+
+    section.innerHTML=
+      `<h3>${bi(
+        'Demandes en ligne',
+        'طلبات الإنترنت'
+      )}</h3>`;
 
     for(const r of requests){
       const item=document.createElement('div');
 
       item.innerHTML=card(
         bi('Demande','طلب')+' #'+E(r.id),
+
         meta('Client','الحريف',r.full_name)+
         meta('Téléphone','الهاتف',r.phone)+
         meta('E-mail','البريد',r.email)+
@@ -399,7 +856,10 @@ async function refresh(){
         meta('Description','التفاصيل',r.description)+
         meta('Quantité (kg)','الكمية',r.quantity)+
         meta('Date','التاريخ',date(r.created_at))+
-        meta('Statut','الحالة',r.status)
+
+        `<div class="oc-meta">
+          ${orderStatus(r.status)}
+        </div>`
       );
 
       if(admin&&r.status==='pending'){
@@ -407,11 +867,13 @@ async function refresh(){
           ['confirmed','Confirmer / تأكيد'],
           ['rejected','Refuser / رفض']
         ]){
-          const b=document.createElement('button');
-          b.textContent=label;
-          b.type='button';
+          const button=document.createElement('button');
 
-          b.onclick=()=>run(async()=>{
+          button.type='button';
+          button.textContent=label;
+
+          button.onclick=()=>run(async()=>{
+            if(!admin)return;
             if(!confirm(label+' ?'))return;
 
             check(await db.from('online_order_requests')
@@ -424,23 +886,23 @@ async function refresh(){
             await refresh();
           });
 
-          item.appendChild(b);
+          item.appendChild(button);
         }
       }
 
       section.appendChild(item);
     }
 
-    el('cloudRows').prepend(section);
+    el('cloudRows').appendChild(section);
 
   }catch(e){
-    msg('Demandes en ligne indisponibles / طلبات الإنترنت غير متاحة');
+    msg(
+      'Demandes en ligne indisponibles / طلبات الإنترنت غير متاحة'
+    );
   }
 }
 
-function bind(id,fn){
-  el(id).onclick=()=>run(fn);
-}
+/* CONNEXION */
 
 bind('cloudSignIn',async()=>{
   check(await db.auth.signInWithPassword({
@@ -449,45 +911,15 @@ bind('cloudSignIn',async()=>{
   }));
 
   el('cloudPassword').value='';
+
   await refresh();
 
-  msg('Connexion réussie / تم تسجيل الدخول بنجاح');
+  msg(
+    'Connexion réussie / تم تسجيل الدخول بنجاح'
+  );
 });
 
-bind('cloudLogout',async()=>{
-  check(await db.auth.signOut());
-
-  user=null;
-  admin=false;
-  recovery=false;
-
-  el('cloudRows').innerHTML='';
-  el('cloudData').hidden=true;
-  el('cloudAdmin').hidden=true;
-  el('cloudLogin').hidden=false;
-  el('cloudLogout').hidden=true;
-  el('cloudChangePassword').hidden=true;
-  el('cloudReset').hidden=true;
-
-  msg('Déconnexion réussie / تم تسجيل الخروج');
-});
-
-const insert=async(t,v,success)=>{
-  if(!admin){
-    throw Error('Accès administrateur requis / يلزم تصريح المسؤول');
-  }
-
-  check(await db.from(t).insert(v));
-
-  try{
-    await refresh();
-  }catch(e){
-    msg(success+' — Affichage non actualisé / لم يتم تحديث العرض : '+e.message);
-    return;
-  }
-
-  msg(success);
-};
+/* INSCRIPTION */
 
 bind('cloudSignUp',async()=>{
   const email=val('cloudEmail');
@@ -509,8 +941,7 @@ bind('cloudSignUp',async()=>{
     email,
     password,
     options:{
-      emailRedirectTo:
-        'https://omezzincoffee.github.io/om-e-zzin-co-ffee/'
+      emailRedirectTo:URL_SITE
     }
   }));
 
@@ -518,13 +949,78 @@ bind('cloudSignUp',async()=>{
 
   if(data.session){
     await refresh();
-    msg('Compte créé / تم إنشاء الحساب');
+
+    msg(
+      'Compte créé. Complétez votre profil. / تم إنشاء الحساب. أكمل ملفك الشخصي'
+    );
   }else{
     msg(
       'Vérifiez votre boîte e-mail pour confirmer votre inscription / تحقق من بريدك الإلكتروني لتأكيد التسجيل'
     );
   }
 });
+
+/* DECONNEXION */
+
+function resetAccountUI(){
+  user=null;
+  admin=false;
+  recovery=false;
+
+  clearShopProfile();
+
+  el('cloudRows').innerHTML='';
+  el('cloudData').hidden=true;
+  el('cloudAdmin').hidden=true;
+  el('cloudLogin').hidden=false;
+  el('cloudLogout').hidden=true;
+  el('cloudChangePassword').hidden=true;
+  el('cloudReset').hidden=true;
+
+  for(const id of [
+    'cloudCustomers',
+    'cloudOrders',
+    'cloudInvoices',
+    'cloudPayments'
+  ]){
+    if(el(id))el(id).innerHTML='';
+  }
+}
+
+bind('cloudLogout',async()=>{
+  check(await db.auth.signOut());
+
+  resetAccountUI();
+
+  msg(
+    'Déconnexion réussie / تم تسجيل الخروج'
+  );
+});
+
+/* ADMINISTRATION */
+
+const insert=async(t,v,success)=>{
+  if(!admin){
+    throw Error(
+      'Accès administrateur requis / يلزم تصريح المسؤول'
+    );
+  }
+
+  check(await db.from(t).insert(v));
+
+  try{
+    await refresh();
+  }catch(e){
+    msg(
+      success+
+      ' — Affichage non actualisé / لم يتم تحديث العرض : '+
+      e.message
+    );
+    return;
+  }
+
+  msg(success);
+};
 
 bind('cloudAddCustomer',()=>insert('customers',{
   full_name:val('cloudName'),
@@ -539,6 +1035,8 @@ bind('cloudAddOrder',()=>insert('orders',{
 },'Commande enregistrée / تم تسجيل الطلب'));
 
 bind('cloudAddInvoice',async()=>{
+  if(!admin)return;
+
   const o=check(await db.from('orders')
     .select('id,total_amount')
     .eq('id',val('cloudOrders'))
@@ -557,18 +1055,24 @@ bind('cloudAddPayment',()=>insert('payments',{
 },'Paiement enregistré / تم تسجيل الدفعة'));
 
 bind('cloudReverse',async()=>{
+  if(!admin)return;
+
   const payment=val('cloudPayments');
   const reason=val('cloudReason');
 
   if(!payment){
-    throw Error('Sélectionnez un paiement / اختر الدفعة');
+    throw Error(
+      'Sélectionnez un paiement / اختر الدفعة'
+    );
   }
 
   if(!reason){
-    throw Error('Indiquez le motif / أدخل سبب الإلغاء');
+    throw Error(
+      'Indiquez le motif / أدخل سبب الإلغاء'
+    );
   }
 
-  if(!window.confirm(
+  if(!confirm(
     'Confirmer l’annulation du paiement ? / هل تريد تأكيد إلغاء الدفعة؟'
   ))return;
 
@@ -580,40 +1084,47 @@ bind('cloudReverse',async()=>{
 
 bind('cloudReload',async()=>{
   await refresh();
-  msg('Données actualisées / تم تحديث البيانات');
+
+  msg(
+    'Données actualisées / تم تحديث البيانات'
+  );
 });
 
-el('cloudSignIn').disabled=false;
-
-msg('Connectez-vous avec votre e-mail et mot de passe / سجل الدخول بالبريد الإلكتروني وكلمة المرور');
+/* NAVIGATION */
 
 const oldShow=window.show;
 
 window.show=function(id){
-  oldShow(id==='account'||id==='admin'?'account':id);
+  oldShow(
+    id==='account'||id==='admin'
+      ?'account':id
+  );
 
   el('account').hidden=true;
   el('admin').hidden=true;
+
   root.hidden=!['account','admin'].includes(id);
 
-  if(!root.hidden)run(async()=>{
-    const s=check(await db.auth.getSession());
+  if(!root.hidden){
+    run(refresh);
+  }
 
-    if(s.session){
-      await refresh();
-    }else{
-      el('cloudLogin').hidden=false;
-      el('cloudData').hidden=true;
-      el('cloudAdmin').hidden=true;
-    }
-  });
+  if(id==='shop'&&!recovery){
+    loadMyProfile().catch(()=>{
+      shopNotice(
+        'Profil indisponible / الملف الشخصي غير متاح'
+      );
+    });
+  }
 };
 
-const form=el('form');
+/* BOUTIQUE */
+
 const submit=form.querySelector('button');
 const notice=el('onlineNotice');
 
-let widget=null,sending=false;
+let widget=null;
+let sending=false;
 
 function report(fr,ar){
   notice.textContent=fr+' / '+ar;
@@ -626,6 +1137,7 @@ function mountCaptcha(){
     sitekey:'0x4AAAAAAG7YcuVMKelHbtVA',
     action:'submit_order',
     theme:'dark',
+
     'error-callback':()=>report(
       'Vérification indisponible',
       'التحقق غير متاح'
@@ -635,9 +1147,12 @@ function mountCaptcha(){
 
 const ts=document.createElement('script');
 
-ts.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+ts.src=
+  'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+
 ts.async=true;
 ts.onload=mountCaptcha;
+
 ts.onerror=()=>report(
   'Vérification indisponible',
   'التحقق غير متاح'
@@ -650,7 +1165,9 @@ form.onsubmit=async e=>{
 
   if(sending)return;
 
-  const token=widget===null?'':turnstile.getResponse(widget);
+  const token=widget===null
+    ?''
+    :turnstile.getResponse(widget);
 
   if(!token){
     report(
@@ -664,29 +1181,34 @@ form.onsubmit=async e=>{
   submit.disabled=true;
 
   try{
-    const session=check(await db.auth.getSession()).session;
+    const session=check(
+      await db.auth.getSession()
+    ).session;
 
     const headers={
       'Content-Type':'application/json',
-      'apikey':'sb_publishable_N_asUTH_lP2AWqcF9V-7iw_8JADsXYg'
+      'apikey':KEY
     };
 
     if(session){
-      headers.Authorization='Bearer '+session.access_token;
+      headers.Authorization=
+        'Bearer '+session.access_token;
     }
 
     const response=await fetch(
-      'https://amixzpaqxqjcphcnvkme.supabase.co/functions/v1/submit-order',
+      URL_DB+'/functions/v1/submit-order',
       {
         method:'POST',
         headers,
         body:JSON.stringify({
           full_name:val('customer'),
           phone:val('phone'),
-          email:val('onlineEmail')||session?.user?.email||'',
+          email:session?.user?.email||
+            val('onlineEmail')||'',
           delivery_method:val('handover'),
           address:val('address'),
-          description:'OM EZZIN INTENSE · 1 kg · '+val('type'),
+          description:
+            'OM EZZIN INTENSE · 1 kg · '+val('type'),
           quantity:Number(val('qty')),
           turnstile_token:token
         })
@@ -705,6 +1227,8 @@ form.onsubmit=async e=>{
       el('handover').value==='delivery';
 
     el('qty').dispatchEvent(new Event('input'));
+
+    fillShopProfile();
 
     report(
       'Demande reçue. En attente de confirmation.',
@@ -726,6 +1250,8 @@ form.onsubmit=async e=>{
   }
 };
 
+/* MOT DE PASSE */
+
 function openReset(){
   root.hidden=false;
 
@@ -733,6 +1259,7 @@ function openReset(){
   el('admin').hidden=true;
   el('shop').hidden=true;
   el('academy').hidden=true;
+
   el('cloudLogin').hidden=true;
   el('cloudData').hidden=true;
   el('cloudAdmin').hidden=true;
@@ -740,7 +1267,9 @@ function openReset(){
   el('cloudChangePassword').hidden=true;
   el('cloudLogout').hidden=false;
 
-  msg('Choisissez un nouveau mot de passe / اختر كلمة مرور جديدة');
+  msg(
+    'Choisissez un nouveau mot de passe / اختر كلمة مرور جديدة'
+  );
 }
 
 bind('cloudForgot',async()=>{
@@ -753,7 +1282,7 @@ bind('cloudForgot',async()=>{
   }
 
   check(await db.auth.resetPasswordForEmail(email,{
-    redirectTo:'https://omezzincoffee.github.io/om-e-zzin-co-ffee/'
+    redirectTo:URL_SITE
   }));
 
   msg(
@@ -762,10 +1291,14 @@ bind('cloudForgot',async()=>{
 });
 
 bind('cloudChangePassword',async()=>{
-  const session=check(await db.auth.getSession()).session;
+  const session=check(
+    await db.auth.getSession()
+  ).session;
 
   if(!session){
-    throw Error('Connectez-vous d’abord / سجل الدخول أولا');
+    throw Error(
+      'Connectez-vous d’abord / سجل الدخول أولا'
+    );
   }
 
   el('cloudNewPassword').value='';
@@ -778,7 +1311,9 @@ bind('cloudSetPassword',async()=>{
   const p=el('cloudNewPassword').value;
 
   if(p.length<12){
-    throw Error('Minimum 12 caractères / 12 حرفا على الأقل');
+    throw Error(
+      'Minimum 12 caractères / 12 حرفا على الأقل'
+    );
   }
 
   if(p!==el('cloudRepeatPassword').value){
@@ -795,27 +1330,48 @@ bind('cloudSetPassword',async()=>{
   el('cloudRepeatPassword').value='';
 
   recovery=false;
+
   await refresh();
 
-  msg('Mot de passe enregistré / تم حفظ كلمة المرور');
+  msg(
+    'Mot de passe enregistré / تم حفظ كلمة المرور'
+  );
 });
+
+/* SESSION */
 
 db.auth.onAuthStateChange(event=>{
   if(event==='PASSWORD_RECOVERY'){
     recovery=true;
     setTimeout(openReset,0);
   }
+
+  if(event==='SIGNED_OUT'){
+    resetAccountUI();
+  }
 });
+
+/* INITIALISATION */
+
+el('cloudSignIn').disabled=false;
+
+msg(
+  'Connectez-vous avec votre e-mail et mot de passe / سجل الدخول بالبريد الإلكتروني وكلمة المرور'
+);
 
 (async()=>{
   try{
-    const session=check(await db.auth.getSession()).session;
+    const session=check(
+      await db.auth.getSession()
+    ).session;
 
     if(linkError){
       window.show('account');
+
       msg(
         'Lien invalide ou expiré / الرابط غير صالح أو منتهي الصلاحية'
       );
+
       return;
     }
 
@@ -825,9 +1381,20 @@ db.auth.onAuthStateChange(event=>{
       }else{
         recovery=false;
         window.show('account');
+
         msg(
           'Demandez un nouveau lien / اطلب رابطا جديدا'
         );
+      }
+
+      return;
+    }
+
+    if(session){
+      await loadMyProfile();
+
+      if(!root.hidden){
+        await refresh();
       }
     }
 

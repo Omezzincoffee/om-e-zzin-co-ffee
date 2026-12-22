@@ -1046,41 +1046,59 @@ function nextOrderStatus(order){
 }
 
 async function changeOrderStatus(order,status){
-
-  if(!admin){
-    throw Error(
-      'Accès interdit / الدخول ممنوع'
-    );
-  }
-
-  if(status!==nextOrderStatus(order)){
-    throw Error(
-      'Transition invalide / تغيير الحالة غير صالح'
-    );
-  }
-
-  const update={
-    status:status
-  };
-
+  if(!admin) throw Error('Accès interdit / الدخول ممنوع');
+  if(status!==nextOrderStatus(order)) throw Error('Transition invalide / تغيير الحالة غير صالح');
   if(['picked_up','delivered'].includes(status)){
-    update.completed_at=new Date().toISOString();
+    const invoice=check(await db.from('invoices').select('id,total_amount').eq('order_id',order.id).single());
+    const balance=check(await db.from('payment_totals').select('paid_amount').eq('invoice_id',invoice.id).maybeSingle());
+    const total=Math.round(Number(invoice.total_amount)*1000);
+    const paid=Math.round(Number(balance?.paid_amount??0)*1000);
+    const remaining=total-paid;
+    if(!Number.isSafeInteger(total)||!Number.isSafeInteger(paid)||paid<0||remaining<0) throw Error('Solde invalide / رصيد غير صالح');
+    const payment=await new Promise((resolve,reject)=>{
+      const d=document.createElement('dialog');
+      d.style.cssText='background:#151515;color:white;border:1px solid #d4b46c;border-radius:16px;padding:24px;width:440px;max-width:90vw;max-height:85vh;overflow:auto;box-sizing:border-box';
+      d.innerHTML=`<h2 style="color:#d4b46c">OM EZZIN COFFEE</h2>
+      <h3>Paiement à la remise / الدفع عند التسليم</h3>
+      <p>Total / المجموع : <b>${E(money(total/1000))}</b></p>
+      <p>Déjà payé / المدفوع : <b style="color:#86efac">${E(money(paid/1000))}</b></p>
+      <p>Reste / المتبقي : <b style="color:#fdba74">${E(money(remaining/1000))}</b></p>
+      <label for="handoverMode">Paiement en espèces / الدفع نقدًا</label>
+      <select id="handoverMode" style="width:100%;padding:12px;margin:12px 0">
+      <option value="">Choisir / اختر</option>
+      ${remaining>0?'<option value="full">Paiement intégral / دفع كامل</option><option value="partial">Paiement partiel / دفع جزئي</option>':''}
+      <option value="none">${remaining===0?'Déjà payé / مدفوع بالكامل':'Sans nouveau paiement / بدون دفعة جديدة'}</option></select>
+      <input data-amount type="text" inputmode="decimal" aria-label="Montant / المبلغ" placeholder="Montant TND / المبلغ" style="width:100%;padding:12px;box-sizing:border-box" hidden>
+      <p data-error role="alert" style="color:#fca5a5"></p>
+      <button type="button" data-save style="width:100%;padding:14px;background:#d4b46c;color:#111;border:0;border-radius:8px">Confirmer la remise / تأكيد التسليم</button>
+      <button type="button" data-cancel style="width:100%;padding:12px;margin-top:10px;background:#333;color:white;border:0;border-radius:8px">Annuler / إلغاء</button>`;
+      const mode=d.querySelector('select'), input=d.querySelector('[data-amount]'), error=d.querySelector('[data-error]');
+      let result=null;
+      d.addEventListener('close',()=>{d.remove();resolve(result);},{once:true});
+      mode.onchange=()=>{input.hidden=mode.value!=='partial';input.value='';error.textContent='';};
+      d.querySelector('[data-cancel]').onclick=()=>d.close();
+      d.querySelector('[data-save]').onclick=()=>{
+        let n=0;
+        if(mode.value==='full') n=remaining;
+        else if(mode.value==='partial'){
+          const raw=input.value.trim().replace(',','.');
+          n=Math.round(Number(raw)*1000);
+          if(!/^\d+(\.\d{1,3})?$/.test(raw)||!Number.isSafeInteger(n)||n<=0||n>=remaining){error.textContent='Montant partiel invalide / مبلغ جزئي غير صالح';return;}
+        }else if(mode.value!=='none'){error.textContent='Choisissez une option / اختر خيارًا';return;}
+        result=n/1000;d.close();
+      };
+      document.body.appendChild(d);
+      try{d.showModal();}catch(e){d.remove();reject(e);}
+    });
+    if(payment===null)return;
+    check(await db.rpc('complete_order_with_payment',{p_order_id:order.id,p_amount:payment,p_expected_paid:paid/1000}));
+    await refresh();
+    msg('Remise et paiement enregistrés / تم تسجيل التسليم والدفع');
+    return;
   }
-
-  check(
-    await db.from('orders')
-      .update(update)
-      .eq('id',order.id)
-      .eq('status',order.status)
-      .select('id')
-      .single()
-  );
-
+  check(await db.from('orders').update({status:status}).eq('id',order.id).eq('status',order.status).select('id').single());
   await refresh();
-
-  msg(
-    'Statut actualisé / تم تحديث الحالة'
-  );
+  msg('Statut actualisé / تم تحديث الحالة');
 }
    /* =====================================
    INSCRIPTION ET CONNEXION

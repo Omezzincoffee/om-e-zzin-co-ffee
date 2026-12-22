@@ -967,11 +967,34 @@ function priceDetails(p){
   ].join(String.fromCharCode(10));
 }
 
+function confirmOrderDialog(p){
+  return new Promise((resolve,reject)=>{
+    const d=document.createElement('dialog');
+    d.setAttribute('aria-labelledby','omConfirmTitle');
+    d.style.cssText='background:#151515;color:#fff;border:1px solid #d4b46c;border-radius:18px;padding:24px;width:min(440px,90vw);max-height:85vh;overflow:auto;box-sizing:border-box;font:16px Arial,sans-serif;box-shadow:0 0 0 100vmax #0009';
+    const row=(fr,ar,value)=>`<div style="padding:12px 0;border-bottom:1px solid #403728;display:flex;justify-content:space-between;gap:12px;align-items:center"><div><div lang="fr">${E(fr)}</div><div lang="ar" dir="rtl" style="color:#ccc;text-align:left">${E(ar)}</div></div><strong style="color:#d4b46c;text-align:right">${E(value)}</strong></div>`;
+    d.innerHTML=`<div style="color:#d4b46c;letter-spacing:3px;font-size:12px">OM EZZIN COFFEE</div>
+      <h2 id="omConfirmTitle" style="font-size:22px;color:#d4b46c">Confirmer la commande<br><span lang="ar" dir="rtl">تأكيد الطلب</span></h2>
+      ${row('Quantité','الكمية',p.q+' kg')}
+      ${row('Prix/kg','سعر الكيلو',money(p.unit))}
+      ${row('Remise','التخفيض',p.discount+' % ('+money(p.saving)+')')}
+      ${row('Livraison','التوصيل','Gratuite / مجاني')}
+      ${row('Total','المجموع',money(p.total))}
+      <p>Créer la facture ?<br><span lang="ar" dir="rtl">إنشاء الفاتورة؟</span></p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" data-cancel autofocus style="flex:1;padding:12px;border:1px solid #d4b46c;border-radius:8px;background:#222;color:white;cursor:pointer">Annuler<br>إلغاء</button><button type="button" data-confirm style="flex:1;padding:12px;border:0;border-radius:8px;background:#d4b46c;color:#111;font-weight:bold;cursor:pointer">Confirmer<br>تأكيد</button></div>`;
+    d.querySelector('[data-cancel]').onclick=()=>d.close('cancel');
+    d.querySelector('[data-confirm]').onclick=()=>d.close('confirm');
+    d.addEventListener('close',()=>{const ok=d.returnValue==='confirm';d.remove();resolve(ok);},{once:true});
+    document.body.appendChild(d);
+    try{d.showModal();}catch(e){d.remove();reject(e);}
+  });
+}
+
 async function confirmOnlineOrder(request){
   if(!admin)throw Error('Accès interdit / الدخول ممنوع');
   const p=orderPrice(request.quantity);
   if(!p)throw Error('Quantité invalide / كمية غير صالحة');
-  if(!confirm(priceDetails(p)+String.fromCharCode(10,10)+'Confirmer la commande et créer la facture ? / تأكيد الطلب وإنشاء الفاتورة؟'))return;
+  if(!await confirmOrderDialog(p))return;
   check(await db.rpc('confirm_online_order',{
     p_request_id:request.id,
     p_total_amount:p.total,
@@ -979,6 +1002,23 @@ async function confirmOnlineOrder(request){
   }));
   await refresh();
   msg('Commande confirmée et facture créée / تم تأكيد الطلب وإنشاء الفاتورة');
+}
+
+function rejectOrderDialog(){
+  return new Promise((resolve,reject)=>{
+    const d=document.createElement('dialog');
+    d.setAttribute('aria-labelledby','omRejectTitle');
+    d.style.cssText='background:#151515;color:#fff;border:1px solid #d4b46c;border-radius:18px;padding:24px;width:min(440px,90vw);box-sizing:border-box;font:16px Arial,sans-serif;box-shadow:0 0 0 100vmax #0009';
+    d.innerHTML=`<div style="color:#d4b46c;letter-spacing:3px;font-size:12px">OM EZZIN COFFEE</div>
+      <h2 id="omRejectTitle" style="color:#d4b46c">Refuser la demande<br><span lang="ar" dir="rtl">رفض الطلب</span></h2>
+      <p>Voulez-vous vraiment refuser cette demande ?<br><span lang="ar" dir="rtl">هل تريد حقًا رفض هذا الطلب؟</span></p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" data-cancel autofocus style="flex:1;padding:12px;border:1px solid #d4b46c;border-radius:8px;background:#222;color:white;cursor:pointer">Annuler<br>إلغاء</button><button type="button" data-confirm style="flex:1;padding:12px;border:0;border-radius:8px;background:#d4b46c;color:#111;font-weight:bold;cursor:pointer">Refuser<br>رفض</button></div>`;
+    d.querySelector('[data-cancel]').onclick=()=>d.close('cancel');
+    d.querySelector('[data-confirm]').onclick=()=>d.close('confirm');
+    d.addEventListener('close',()=>{const ok=d.returnValue==='confirm';d.remove();resolve(ok);},{once:true});
+    document.body.appendChild(d);
+    try{d.showModal();}catch(e){d.remove();reject(e);}
+  });
 }
 
 async function rejectOnlineOrder(request){
@@ -989,11 +1029,7 @@ async function rejectOnlineOrder(request){
     );
   }
 
-  if(!confirm(
-    'Refuser cette demande ? / رفض هذا الطلب؟'
-  )){
-    return;
-  }
+  if(!await rejectOrderDialog())return;
 
   check(
     await db.from('online_order_requests')
@@ -1694,6 +1730,10 @@ const dashboardStates={
 };
 
 let dashTab='requests';
+let omFrom='',omTo='';
+function omDateMatch(v){if(!omFrom&&!omTo)return true;if(!v)return false;const d=new Date(v);if(!Number.isFinite(d.getTime()))return false;const k=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Tunis',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);return (!omFrom||k>=omFrom)&&(!omTo||k<=omTo);}
+function omFilteredData(){const d=dashboardData;return {...d,requests:d.requests.filter(x=>omDateMatch(x.created_at)),orders:d.orders.filter(x=>omDateMatch(x.created_at)),invoices:d.invoices.filter(x=>omDateMatch(x.issued_at)),payments:d.payments.filter(x=>omDateMatch(x.created_at)),customers:d.customers};}
+
 let dashFilter='all';
 let dashSearch='';
 
@@ -1872,7 +1912,7 @@ function dashboardTabs(){
 
   if(admin){
     tabs.push(
-      ['customers','Clients','الحرفاء']
+      ['customers','Clients','الحرفاء'], ['archive','Archives','الأرشيف']
     );
   }
 
@@ -1977,13 +2017,13 @@ function renderDashboard(){
 
     </div>
 
-    ${dashSummary()}
+    ${dashTab==='requests'?dashSummary():''}
 
-    <div class="dash-tabs">
+    <div class="om-layout"><div class="dash-tabs">
       ${dashboardTabs()}
     </div>
 
-    <div class="dash-tools">
+    <div><div class="om-period"><label>Mois / الشهر<input id="omMonth" type="month"></label><label>Du / من<input id="omFrom" type="date" value="${E(omFrom)}"></label><label>Au / إلى<input id="omTo" type="date" value="${E(omTo)}"></label><button id="omClear" type="button">Tout / الكل</button></div><div class="dash-tools">
 
       <input
         id="dashSearch"
@@ -1996,7 +2036,7 @@ function renderDashboard(){
       </select>
 
       ${
-        admin
+        admin&&dashTab!=='archive'
         ?`<button id="dashExport" type="button">
           Export Excel (CSV) / تصدير
         </button>`
@@ -2005,7 +2045,7 @@ function renderDashboard(){
 
     </div>
 
-    <div id="dashContent"></div>
+    <div id="dashContent"></div></div></div>
 
   `;
 
@@ -2025,6 +2065,10 @@ function renderDashboard(){
     };
   });
 
+  el('omMonth').onchange=e=>{const v=e.target.value;if(!v)return;const [y,m]=v.split('-').map(Number);omFrom=v+'-01';omTo=v+'-'+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,'0');renderDashboard();};
+  el('omFrom').onchange=e=>{omFrom=e.target.value;renderDashboardContent();};
+  el('omTo').onchange=e=>{omTo=e.target.value;renderDashboardContent();};
+  el('omClear').onclick=()=>{omFrom=omTo='';renderDashboard();};
   el('dashSearch').oninput=e=>{
 
     dashSearch=e.target.value;
@@ -2047,6 +2091,7 @@ function renderDashboard(){
     });
   }
 
+  if(admin){const forms=el('cloudAdmin');const idx={customers:0,orders:1,invoices:2,payments:3}[dashTab];Array.from(forms.querySelectorAll('.om-action')).forEach((n,i)=>{n.hidden=!(i===idx||(dashTab==='payments'&&i===4));});}
   renderDashboardContent();
 }
 
@@ -2080,8 +2125,27 @@ function renderDashboardContent(){
     payments,
     reversals,
     requests
-  }=dashboardData;
+  }=omFilteredData();
 
+  if(dashTab==='archive'&&admin){
+    const entries=[];
+    for(const o of dashboardData.orders){
+      if(!['picked_up','delivered','cancelled'].includes(o.status))continue;
+      const name=customers.find(c=>c.id===o.customer_id)?.full_name;
+      if(!dashMatches(o.order_number,name))continue;
+      const stamp=o.completed_at||null;
+      if(stamp&&!omDateMatch(stamp))continue;
+      entries.push({stamp,html:card(E('#'+o.order_number),meta('Client','الحريف',name)+meta('Date de clôture','تاريخ الإغلاق',stamp?date(stamp):'Inconnue / غير معروف')+'<div class="oc-meta">'+bi('Statut','الحالة')+' : '+orderStatus(o.status)+'</div>')});
+    }
+    for(const r of dashboardData.requests){
+      if(r.status!=='rejected'||!dashMatches(r.full_name,r.phone,r.email,r.id))continue;
+      entries.push({stamp:null,html:card(bi('Demande refusée','طلب مرفوض'),meta('Client','الحريف',r.full_name)+meta('Date de demande','تاريخ الطلب',date(r.created_at))+meta('Date de refus','تاريخ الرفض','Inconnue / غير معروف')+meta('Quantité (kg)','الكمية',r.quantity))});
+    }
+    const known=entries.filter(x=>x.stamp).sort((a,b)=>new Date(b.stamp)-new Date(a.stamp));
+    const unknown=entries.filter(x=>!x.stamp);
+    content.innerHTML=known.map(x=>x.html).join('')+(unknown.length?'<h3>'+bi('Date de clôture inconnue — hors filtre de période','تاريخ الإغلاق غير معروف — خارج تصفية الفترة')+'</h3>'+unknown.map(x=>x.html).join(''):'')||dashEmpty();
+    return;
+  }
   if(dashTab==='requests'){
 
     const filtered=requests.filter(r=>
@@ -2371,11 +2435,26 @@ function renderDashboardContent(){
       )
 
     )).join('');
+    Array.from(content.children).forEach((node,i)=>dashAction(node,'Relevé client / كشف حساب',()=>printCustomerStatement(filtered[i])));
   }
 }
    /* =====================================
    IMPRESSION FACTURE / PDF
 ===================================== */
+
+function printCustomerStatement(c){
+  if(!admin||!c)throw Error('Accès interdit / الدخول ممنوع');
+  const ids=new Set(dashboardData.orders.filter(o=>o.customer_id===c.id).map(o=>o.id));
+  const invoices=dashboardData.invoices.filter(i=>ids.has(i.order_id)&&omDateMatch(i.issued_at));
+  const sums=new Map();
+  const rows=invoices.map(i=>{
+    const cur=i.currency||'TND', t=Math.round(Number(i.total_amount)*1000), p=Math.round(Number(dashboardData.balances.find(b=>b.invoice_id===i.id)?.paid_amount||0)*1000);
+    const a=sums.get(cur)||[0,0,0]; a[0]+=t;a[1]+=p;a[2]+=Math.max(0,t-p);sums.set(cur,a);
+    return `<tr><td>${E(i.invoice_number)}</td><td>${E(date(i.issued_at))}</td><td>${E(money(t/1000,cur))}</td><td>${E(money(p/1000,cur))}</td><td>${E(money(Math.max(0,t-p)/1000,cur))}</td></tr>`;
+  }).join('');
+  const w=window.open('','_blank');if(!w)throw Error('Autorisez les fenêtres / اسمح بالنوافذ');w.opener=null;
+  w.document.write(`<!doctype html><html lang="fr"><meta charset="utf-8"><title>Relevé client</title><style>body{font:15px Arial,Tahoma,sans-serif;padding:24px;color:#222}h1{background:#171717;color:#d4b46c;padding:20px}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #ccc;text-align:left}th{background:#eee}@page{size:A4;margin:12mm}@media print{button{display:none}body{padding:0}tr{break-inside:avoid}}</style><h1>OM EZZIN COFFEE</h1><h2>Relevé client / كشف حساب الحريف</h2><p>${E(c.full_name)} · ${E(c.company_name||'')}</p><p>${E(omFrom||'Toutes dates')} — ${E(omTo||'Toutes dates')}</p><p>Factures de la période, paiements cumulés actuels / فواتير الفترة والدفوعات الحالية</p><table><thead><tr><th>Facture / فاتورة</th><th>Date / تاريخ</th><th>Total / المجموع</th><th>Payé / المدفوع</th><th>Reste / الباقي</th></tr></thead><tbody>${rows}</tbody></table>${Array.from(sums,([cur,a])=>`<p>Total / المجموع: ${E(money(a[0]/1000,cur))} · Payé / المدفوع: ${E(money(a[1]/1000,cur))} · Reste / الباقي: ${E(money(a[2]/1000,cur))}</p>`).join('')}<button onclick="window.print()">Imprimer / PDF / طباعة</button></html>`);w.document.close();
+}
 
 function printInvoice(invoice){
 
@@ -2785,7 +2864,7 @@ function exportDashboard(){
     payments,
     reversals,
     requests
-  }=dashboardData;
+  }=omFilteredData();
 
   let rows=[];
   let filename='';
@@ -3067,6 +3146,7 @@ async function refresh(){
     dashTab='requests';
     dashFilter='all';
     dashSearch='';
+    omFrom=omTo='';
 
     return;
   }
@@ -3165,7 +3245,7 @@ async function refresh(){
       r=>r.user_id===accountId
     );
 
-    if(dashTab==='customers'){
+    if(['customers','archive'].includes(dashTab)){
       dashTab='requests';
       dashFilter='all';
       dashSearch='';

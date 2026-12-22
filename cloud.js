@@ -1503,3 +1503,5 @@ refresh = async function() {
 };
 
 /* FIN DU DASHBOARD PROFESSIONNEL */
+
+})();

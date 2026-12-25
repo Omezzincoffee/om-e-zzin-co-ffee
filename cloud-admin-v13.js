@@ -962,12 +962,23 @@ async function fetchAll(table){
   return rows;
 }
 
+let basePrice=34500;
+function applyPrice(millimes){
+  basePrice=millimes;
+  price=millimes/1000;
+  render();
+  el('qty').dispatchEvent(new Event('input',{bubbles:true}));
+}
+async function loadPrice(){
+  const {data,error}=await db.from('shop_settings').select('price_millimes').eq('id',1).maybeSingle();
+  if(!error&&data)applyPrice(data.price_millimes);
+}
 function orderPrice(quantity){
   const q=Number(quantity);
   if(!Number.isInteger(q)||q<1||q>10000)return null;
-  const unit=q>=51?31050:34500;
+  const unit=q>=51?Math.round(basePrice*0.9):basePrice;
   return {q,unit:unit/1000,total:q*unit/1000,
-    discount:q>=51?10:0,saving:q*(34500-unit)/1000};
+    discount:q>=51?10:0,saving:q*(basePrice-unit)/1000};
 }
 
 function priceDetails(p){
@@ -3140,6 +3151,27 @@ function exportDashboard(){
    ACTUALISATION DES DONNÉES
 ===================================== */
 
+function priceBox(){
+  let box=el('priceBox');
+  if(!admin){if(box)box.remove();return;}
+  if(!box){
+    box=document.createElement('div');
+    box.id='priceBox';
+    box.className='panel';
+    box.innerHTML='<label for="newPrice">Prix par kg (TND) / سعر الكيلو</label><input id="newPrice" type="number" min="1" step="0.001"> <button type="button">Enregistrer / حفظ</button><p role="status"></p>';
+    el('cloudAdmin').before(box);
+    box.querySelector('button').onclick=async()=>{
+      const status=box.querySelector('p');
+      const value=Math.round(Number(el('newPrice').value)*1000);
+      if(!(value>=1000&&value<=1000000)){status.textContent='Prix invalide / سعر غير صالح';return;}
+      if(!confirm('Nouveau prix : '+(value/1000).toFixed(3)+' TND / kg ?'))return;
+      const {error}=await db.from('shop_settings').update({price_millimes:value}).eq('id',1).select('id').single();
+      if(!error)applyPrice(value);
+      status.textContent=error?'Erreur : prix non enregistré / لم يتم الحفظ':'Prix enregistré / تم الحفظ';
+    };
+  }
+  el('newPrice').value=(basePrice/1000).toFixed(3);
+}
 async function refresh(){
 
   if(recovery){
@@ -3162,6 +3194,9 @@ async function refresh(){
   el('cloudLogin').hidden=!!user;
   el('cloudData').hidden=!user;
   el('cloudAdmin').hidden=!admin;
+  await loadPrice();
+  priceBox();
+  document.body.classList.toggle('is-admin',admin);
   el('cloudLogout').hidden=!user;
   el('cloudChangePassword').hidden=!user;
   el('cloudReset').hidden=true;
@@ -3905,6 +3940,7 @@ db.auth.onAuthStateChange(event=>{
       user=null;
 
       admin=false;
+      document.body.classList.remove('is-admin');
 
       recovery=false;
 
@@ -3956,6 +3992,7 @@ msg(
   'Connectez-vous avec votre e-mail et mot de passe / سجل الدخول بالبريد الإلكتروني وكلمة المرور'
 );
 
+loadPrice().catch(()=>{});
 (async()=>{
 
   try{
